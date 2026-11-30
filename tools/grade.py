@@ -103,10 +103,10 @@ for c in clips:
     timed = retime(c["name"], c.get("speed"), spec.get("fps", 30))
     src_dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", timed], capture_output=True, text=True).stdout or 3.4)
     need = c["duration"] + FADE
-    # fit the shot: >1 slows down to fill it. A shot with its own speed plan is only nudged (max 1.05): the plan already
-    # decided its pace, and tpad holds the last frame for any remainder. Plain shots may be slowed up to 1.6x.
-    planned = bool(c.get("speed")) and not (len(c["speed"]) == 1 and abs(float(c["speed"][0][1]) - 1.0) < 0.01)
-    cap = 1.05 if planned else 1.6
+    # fit the shot: >1 slows down to fill it. Every shot is only nudged (max 1.05): its speed plan (normal 1.0x by
+    # default) already decided its pace, and tpad holds the last frame for any remainder. Plain 1.0x shots used to be
+    # slowed up to 1.6x here, which looked like slow motion (the user, 26 Nov 2026).
+    cap = 1.05
     speed = min(need / src_dur, cap)
     vf = (f"eq=brightness={b:.3f}:contrast={ct:.3f}:saturation={sa:.3f},{BALANCED},"
           f"scale={spec['width']}:{spec['height']}:flags=lanczos:force_original_aspect_ratio=increase,crop={spec['width']}:{spec['height']},"

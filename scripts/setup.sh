@@ -5,6 +5,7 @@
 #   scripts/setup.sh                       everything (tools, packages, all models incl. music)   ~21 GB download
 #   scripts/setup.sh --no-music            everything except the ACE-Step music model (videos get no music)
 #   scripts/setup.sh --no-cartoon          skip FLUX.2 klein (only the 2D Cartoon look needs it)
+#   scripts/setup.sh --no-expressive       skip the expressive voices (Chatterbox + Qwen3-TTS, ~13.5 GB); videos then use the Classic voice
 #   scripts/setup.sh --use-existing <dir>  models are already installed by AI Video Editor in <dir>: use them, download nothing
 #   scripts/setup.sh --check               only check what is installed
 #
@@ -14,7 +15,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
 M="${REELIX_MODELS:-$HOME/.reelix}"
 MUSIC=1; CHECK=0; EXISTING=""
 while [ $# -gt 0 ]; do case "$1" in
-  --no-music) MUSIC=0;; --no-cartoon) NOCARTOON=1;; --check) CHECK=1;; --use-existing) EXISTING="$2"; shift;;
+  --no-music) MUSIC=0;; --no-cartoon) NOCARTOON=1;; --no-expressive) NOEXPR=1;; --check) CHECK=1;; --use-existing) EXISTING="$2"; shift;;
   -h|--help) sed -n 2,11p "$0"; exit 0;; *) echo "unknown option $1 (see --help)"; exit 2;; esac; shift; done
 B="\033[1m"; G="\033[32m"; R="\033[31m"; Y="\033[33m"; N="\033[0m"
 step() { printf "\n${B}== %s${N}\n" "$1"; }
@@ -29,7 +30,7 @@ step "1/5  This Mac"
 [ "$(uname -s)" = Darwin ] && [ "$(uname -m)" = arm64 ] || { fail "REELIX needs a Mac with Apple Silicon (M1 or newer): the models run on MLX/Metal"; exit 1; }
 ok "Apple Silicon $(sysctl -n machdep.cpu.brand_string), $(( $(sysctl -n hw.memsize) / 1073741824 )) GB RAM"
 [ $(( $(sysctl -n hw.memsize) / 1073741824 )) -ge 16 ] || printf "  ${Y}warn${N}  under 16 GB RAM: FLUX will be slow\n"
-FREE=$(df -g "$HOME" | awk 'NR==2{print $4}'); NEED=$([ $MUSIC = 1 ] && echo 25 || echo 13); [ -n "$EXISTING" ] && NEED=2
+FREE=$(df -g "$HOME" | awk 'NR==2{print $4}'); NEED=$([ $MUSIC = 1 ] && echo 25 || echo 13); [ -z "$NOEXPR" ] && NEED=$((NEED + 14));   # expressive voices ~13.5 GB [ -n "$EXISTING" ] && NEED=2
 [ "$FREE" -ge "$NEED" ] && ok "free disk ${FREE} GB (need about ${NEED} GB)" || { fail "only ${FREE} GB free, need about ${NEED} GB"; exit 1; }
 
 step "2/5  Tools (Homebrew)"
@@ -76,7 +77,7 @@ else
   mkdir -p "$M"
 
   step "4/5  Models (one after another, live progress per model)"
-  NM=""; [ $MUSIC = 0 ] && NM="--no-music"; [ -n "$NOCARTOON" ] && NM="$NM --no-cartoon"
+  NM=""; [ $MUSIC = 0 ] && NM="--no-music"; [ -n "$NOCARTOON" ] && NM="$NM --no-cartoon"; [ -n "$NOEXPR" ] && NM="$NM --no-expressive"
   REELIX_MODELS="$M" node cli/setup-models.mjs $NM || { fail "a model did not install: run scripts/setup.sh again (finished ones are kept)"; exit 1; }
 fi
 fi

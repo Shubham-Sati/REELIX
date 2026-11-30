@@ -47,7 +47,7 @@
     "wan": true,
     "styleLock": "stylized 3D animated feature film still, modern CG animation look, appealing cartoon proportions, soft rounded shapes, expressive faces, soft global illumination, warm cinematic light",
     "characters": "anchor pictures + cut-outs, then each shot animated by Wan",
-    "motion": "full AI motion per shot (Shorts: every shot; long videos: key shots, the rest camera moves)",
+    "motion": "full AI motion per shot (~75% of shots move in Shorts and long videos, the rest stills with camera moves)",
     "dim": "3d",
     "styles": [
       "animated",

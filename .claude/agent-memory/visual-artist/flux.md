@@ -1,0 +1,7 @@
+# visual-artist: flux
+
+- v6: in two-shots, check each man's outfit against his own lock (the Marquis copied Pilatre's yellow waistcoat), and check style does not jump to photoreal/aged faces after a redraw.
+- v11 meteorite-ai: check object counts (one meteorite) and that a rider is the hero (Julius, not a bearded stranger on a horse); redo prompts for a hero object that failed once should add "plain rough black stone, no face".
+- v25 hazel-s-first-dive (aimotion): the snorkel tube merged with the muzzle in s2_0 until the redo prompt put it "at the mouth corner, rising past the ear, nose and whiskers uncovered" (accepted on re-check). Mask came out goggle-like not mica: later shots copy that, so state the prop once in the hero prompt. Blurry "silver shape" beats are fine as stills but Wan turns them into people.
+- v26 ollie-s-favourite-rock (aimotion): the image check accepted s3_0 although the fur pocket (the video's key fact) was not visible ("motion prompt covers it"), and Wan then never showed it (P1 later). Reject a still that lacks the key object/feature; do not rely on the clip. A clam-vs-stone prop swap was caught and redone once (3 checks). Face-check file was empty: judged by eye only.
+- v27 arlo-archerfish (aimotion): the key beat stills failed repeatedly: jet drawn from the fin not the mouth, beetle left standing on the leaf, frog under a tap, recurring beetle changed shape (round orange vs slim black-head). Reject when the action verb's origin/direction is wrong; put the beetle's look in every redo prompt. 3 redraws only covered 3 shots.

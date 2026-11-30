@@ -3,18 +3,19 @@
  "counts": {
   "animal": 13,
   "bicycle": 1,
-  "boat": 46,
+  "boat": 48,
   "building": 3,
   "bus": 4,
-  "car": 24,
+  "car": 25,
   "castle": 66,
   "farm": 27,
   "food": 220,
-  "furniture": 182,
+  "furniture": 183,
   "ground": 72,
   "house": 91,
   "industry": 14,
   "insect": 10,
+  "lab": 1,
   "landform": 60,
   "money": 1,
   "part": 20,
@@ -22,14 +23,15 @@
   "plant": 85,
   "prop": 90,
   "rock": 91,
-  "space": 160,
+  "space": 161,
   "street": 89,
   "tool": 2,
   "track": 69,
   "train": 52,
   "tram": 1,
   "tree": 78,
-  "truck": 11
+  "truck": 11,
+  "vehicle": 1
  },
  "models": [
   {
@@ -13337,6 +13339,14 @@
    "l": 0.01
   },
   {
+   "id": "props/airliner-seat",
+   "file": "library/props/airliner-seat.tsx",
+   "category": "furniture",
+   "source": "built for REELIX",
+   "h": 1.25,
+   "code": true
+  },
+  {
    "id": "props/auto-rickshaw",
    "file": "library/props/auto-rickshaw.tsx",
    "category": "car",
@@ -13433,11 +13443,43 @@
    "code": true
   },
   {
+   "id": "props/microscope",
+   "file": "library/props/microscope.tsx",
+   "category": "lab",
+   "source": "built for REELIX",
+   "h": 0.42,
+   "code": true
+  },
+  {
+   "id": "props/old-ferry",
+   "file": "library/props/old-ferry.tsx",
+   "category": "boat",
+   "source": "built for REELIX",
+   "h": 3.2,
+   "code": true
+  },
+  {
+   "id": "props/open-bonnet-car",
+   "file": "library/props/open-bonnet-car.tsx",
+   "category": "car",
+   "source": "built for REELIX",
+   "h": 1.15,
+   "code": true
+  },
+  {
    "id": "props/open-car",
    "file": "library/props/open-car.tsx",
    "category": "car",
    "source": "built for REELIX",
    "h": 1.5,
+   "code": true
+  },
+  {
+   "id": "props/propliner",
+   "file": "library/props/propliner.tsx",
+   "category": "vehicle",
+   "source": "built for REELIX",
+   "h": 1.9,
    "code": true
   },
   {
@@ -13452,6 +13494,14 @@
    "id": "props/shop-front",
    "file": "library/props/shop-front.tsx",
    "category": "building",
+   "source": "built for REELIX",
+   "h": 3.4,
+   "code": true
+  },
+  {
+   "id": "props/small-ferry",
+   "file": "library/props/small-ferry.tsx",
+   "category": "boat",
    "source": "built for REELIX",
    "h": 3.4,
    "code": true
@@ -13478,6 +13528,14 @@
    "category": "prop",
    "source": "built for REELIX",
    "h": 0.08,
+   "code": true
+  },
+  {
+   "id": "props/toy-satellite",
+   "file": "library/props/toy-satellite.tsx",
+   "category": "space",
+   "source": "built for REELIX",
+   "h": 0.36,
    "code": true
   },
   {

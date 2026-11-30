@@ -1,0 +1,6 @@
+# producer: FLUX
+- Run time: FLUX takes ~65-75 s per 576x1024 picture on this Mac; a short (11-13 shots + 4 redos) takes ~30 min, of which pictures are ~20 min.
+- One heavy model at a time: never start FLUX while ACE-Step or Kokoro runs.
+- Redone images are NOT re-checked by the pipeline. v2: s3_1/s4_2 came back as basket balloons again. v4: s4_2 was redrawn a third time after image-review-2, nobody looked, and Pixar-style child "brothers" reached the render (score 4/10). After every redo, open the new PNGs (and run tools/facematch.sh on people) before letting the pipeline go on; if a hero object fails twice, ask the animator for a custom 3D shot.
+- v11 meteorite-ai (aimotion): first score 4, fix job 7. Clean pictures + bad Wan clips (faces on objects, cuts to strangers) -> 7 of 10 shots ended as Ken Burns "image". Before Wan, rely on motionPrompts with "single continuous shot, no cut, no people, no faces"; consider review of clips right after 8a.
+- v23 first-humans-australia (aimotion, 9.5 min, 113 shots): first score 5.5, fix job 6.5. Wan put stranger faces on a map and a flood shot (3 P0s); fix = engine "image". Hook raft shot failed 3 redraws (4 people, standing ON raft), route map failed twice (FLUX ignores geography). The fix job allows only 3 redraws, so rank them; spend them on hook + hero shots. Needs tools/map.py for maps from the start.

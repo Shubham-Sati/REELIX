@@ -34,7 +34,7 @@ It runs these steps in order. Steps that are already done are skipped, so it's s
 | 2. Tools | node, ffmpeg, uv, whisper-cpp (Homebrew); checks the Node version and Claude Code | ~0.5 GB |
 | 3. REELIX packages | terminal packages, the Remotion engine (Three.js, GSAP), the `reelix` command, the sound-effect library (+ 169 recorded Kenney sounds: `python3 tools/sfx_library.py fetch`), the 3D model library (1,572 free CC0 models incl. animated animals: `python3 tools/model_library.py fetch`), 2D and Chalkboard assets (icons, maps, Open Peeps: `python3 tools/asset_library.py fetch`) | ~1 GB |
 | 5. Pictures | **FLUX.1 schnell 4-bit** + mflux | ~9.6 GB |
-| 6. Voice | **Kokoro-82M** + mlx-audio | ~0.5 GB |
+| 6. Voice | **Kokoro-82M** + mlx-audio; Expressive voices **Chatterbox** + **Qwen3-TTS** (skip with `--no-expressive`) | ~0.5 GB + ~13.5 GB |
 | 7. Captions | **whisper.cpp large-v3-turbo** | ~0.6 GB |
 | 8. Music | **ACE-Step 1.5** (optional) | ~11.3 GB |
 | Cut-out | **Apple Vision** cut-out tool, compiled on your Mac | none |
@@ -76,7 +76,9 @@ Results go to `videos/<date>-<name>/`:
 | Model | Job in the video | Licence |
 |---|---|---|
 | **FLUX.1 schnell 4-bit** (+ mflux, the Mac program that runs it) | Draws every scene picture and the thumbnail background from the storyboard's prompts. 4-bit keeps it small enough for a 16 GB Mac: about 75 s per picture. | Apache-2.0 |
-| **Kokoro-82M** (via mlx-audio) | Speaks the script: narrator and character voices, with a speed set per emotion. | Apache-2.0 |
+| **Kokoro-82M** (via mlx-audio) | The Classic voice: narrator and character voices, with a speed set per emotion. | Apache-2.0 |
+| **Chatterbox multilingual v3** (via mlx-audio) | Expressive A: copies a Classic voice and speaks each line with its feeling (happy, sad, excited...). Adds an inaudible watermark. | MIT |
+| **Qwen3-TTS 1.7B VoiceDesign** (via mlx-audio) | Expressive B: makes each voice from a description (man, woman, child, old...) and follows a feeling and acting note per line. | Apache-2.0 |
 | **whisper.cpp large-v3-turbo** | Listens to the finished voiceover and finds when each word is spoken, so captions highlight word by word in sync. Scenes, labels and sound effects are also timed to these word times. | MIT |
 | **ACE-Step 1.5** (optional) | Generates the background music from the storyboard's mood (genre, instruments, tempo), sized to the video's length. | Apache-2.0 |
 | **Apple Vision cut-out** (built into macOS) | Cuts the main subject out of a picture for 2.5D parallax scenes, so the subject moves in front of its background. | part of macOS |

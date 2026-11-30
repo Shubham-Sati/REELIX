@@ -1,0 +1,46 @@
+{
+ "_about": "Voice choices for a video (brief.json voiceEngine; reelix --voice; FE-Reelix create dialog step 3). Approved 2026-11-22 from docs/experiments/2026-11-22-emotional-voice. Every voice is synthetic: never copy a real or famous person's voice. Models run offline from config/models.json voice.",
+ "default": "classic",
+ "engines": {
+  "classic": {
+   "label": "Classic",
+   "short": "Classic",
+   "hint": "Kokoro: clear and steady, one tone per voice. Fastest (about 1 minute for a Short).",
+   "sample": "library/voices/samples/classic.mp3",
+   "secPerLine": 3
+  },
+  "chatterbox": {
+   "label": "Expressive A (Chatterbox)",
+   "short": "Expressive A",
+   "hint": "The Classic voices with feelings per line (happy, sad, excited...). About 2-3 minutes for a Short.",
+   "sample": "library/voices/samples/chatterbox.mp3",
+   "secPerLine": 8
+  },
+  "qwen": {
+   "label": "Expressive B (Qwen3-TTS)",
+   "short": "Expressive B",
+   "hint": "Voices made from a description (man, woman, child, old...), feelings and acting notes per line. Slowest (about 3 minutes for a Short).",
+   "sample": "library/voices/samples/qwen.mp3",
+   "secPerLine": 10
+  }
+ },
+ "sampleLines": [
+  {
+   "emotion": "warm",
+   "text": "Hello! This is how I sound when I tell you a story."
+  },
+  {
+   "emotion": "excited",
+   "text": "And this is me when something amazing happens!"
+  },
+  {
+   "emotion": "sad",
+   "text": "But when something goes wrong, I slow down, and speak softly."
+  },
+  {
+   "emotion": "curious",
+   "text": "So, quick question. Can you hear the difference?"
+  }
+ ],
+ "_samples": "library/voices/samples/<engine>.mp3: the four sampleLines spoken by each engine through tools/voice.py (script: library/voices/samples/sample-script.json)."
+}

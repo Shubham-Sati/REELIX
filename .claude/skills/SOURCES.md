@@ -1,8 +1,11 @@
 # Where each skill came from (copied unmodified)
 | Skill | Source | Licence | Used by |
 |---|---|---|---|
-| yt-script | github.com/jakeschincariol/youtube-agent-skill | MIT | script-writer (videos) |
-| video-marketing | github.com/kostja94/marketing-skills (skills/content/video) | MIT | script-writer (shorts). Replaces charlie947 reels-scripting, which needs Apify + a reference Reel URL |
+| yt-script | github.com/jakeschincariol/youtube-agent-skill | MIT | not used since 22 Nov 2026 (replaced by claude-youtube) |
+| video-marketing | github.com/kostja94/marketing-skills (skills/content/video) | MIT | not used since 22 Nov 2026 (replaced by viral-youtube-shorts). Had replaced charlie947 reels-scripting, which needs Apify + a reference Reel URL |
+| viral-youtube-shorts | github.com/vyralcontent/content-skills (skills/viral-youtube-shorts, 349e495) | MIT | script-writer (shorts): slightly interactive Shorts scripts, loop endings (docs/experiments/2026-11-22-interactive-scripts) |
+| comedy-writing | github.com/fabioc-aloha/alex_plug_in (.github/skills/comedy-writing, 19a08e1) | Apache-2.0 (LICENSE.md) | script-writer (shorts): funny comparisons, callbacks, rule of three (docs/experiments/2026-11-22-interactive-scripts, second test) |
+| claude-youtube | github.com/AgriciDaniel/claude-youtube (skills/claude-youtube, 84c3fa6) | MIT | script-writer (videos): sub-skills/script.md + references/retention-scripting-guide.md only; its execution/ scripts are not run |
 | youtube-thumbnail | github.com/charlie947/social-media-skills | see repo | thumbnail-designer |
 | hyperframes | github.com/nexu-io/open-design (plugins/_official/examples) | see repo | animator |
 | create-video-storyboard | github.com/nexu-io/open-design (plugins/spec/examples) | MIT | storyboard-artist |

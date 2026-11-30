@@ -1,4 +1,4 @@
-# REELIX channel voice (read by yt-script / video-marketing instead of asking for sample videos)
+# REELIX channel voice (read by the script-writer and its skills, viral-youtube-shorts / claude-youtube, instead of asking for sample videos)
 - Speaks to curious viewers aged 13+, no jargon without a one-line explanation.
 - Warm, confident storyteller. Short sentences written for the ear.
 - Never invents numbers, dates or quotes; facts must be in research.md with a source.
