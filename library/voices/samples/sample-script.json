@@ -1,0 +1,7 @@
+{ "title": "Voice sample", "voices": { "Narrator": "narrator-female" },
+  "voiceDesign": { "Narrator": "A warm, clear woman in her early thirties, neutral international English, friendly storyteller with bright energy." },
+  "lines": [
+   { "speaker": "Narrator", "emotion": "warm", "delivery": "Friendly hello to a new listener, relaxed and smiling; land on 'story'.", "text": "Hello! This is how I sound when I tell you a story." },
+   { "speaker": "Narrator", "emotion": "excited", "delivery": "Bursting with joy at a wonderful surprise; faster, bigger, land hard on 'amazing'.", "text": "And this is me when something amazing happens!" },
+   { "speaker": "Narrator", "emotion": "sad", "delivery": "Gentle and sorry, like comforting a friend; slow, quiet, pause after 'down'.", "text": "But when something goes wrong, I slow down, and speak softly." },
+   { "speaker": "Narrator", "emotion": "curious", "delivery": "A playful question straight to the viewer; light, rising, pause after 'question'.", "text": "So, quick question. Can you hear the difference?" } ] }

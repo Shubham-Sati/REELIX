@@ -60,11 +60,11 @@ Captions (the spoken words drawn on the video) are **off** by default. Add `--ca
 ## Pipeline
 | Step | Who | Makes |
 |---|---|---|
-| Research & script | script-writer agent (yt-script / video-marketing skills) | research.md, script.json |
+| Research & script | script-writer agent (viral-youtube-shorts / claude-youtube skills: slightly interactive scripts) | research.md, script.json |
 | Storyboard | storyboard-artist agent (create-video-storyboard) | storyboard.json |
 | Pictures | FLUX.1 schnell or FLUX.2 klein, checked by visual-artist agent (create-image-campaign) | assets/images |
 | 3D looks only | AI motion: hero pictures -> Wan 2.2 -> speed plan + grade. Lego: set-builder agent builds every shot in code | assets/clips, project/custom |
-| Voice, captions, music | Kokoro, whisper.cpp, ACE-Step | assets/voice.wav, captions.json, music.wav |
+| Voice, captions, music | Kokoro (Classic) or Chatterbox / Qwen3-TTS (Expressive: a feeling per line), whisper.cpp, ACE-Step | assets/voice.wav, captions.json, music.wav |
 | Render + self-check | Remotion engine, animator agent (remotion skills) | final.mp4, review.md |
 | Thumbnail | thumbnail-designer agent (youtube-thumbnail) + FLUX | thumbnail.png, youtube.md |
 

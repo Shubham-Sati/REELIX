@@ -13,7 +13,7 @@ import { tidyMemory } from "./memory.mjs";
 const VD = path.resolve(process.argv[2] || "");
 if (!fs.existsSync(path.join(VD, "brief.json"))) { console.error("usage: node cli/pipeline.mjs <video-folder with brief.json>"); process.exit(1); }
 const B = readJson(path.join(VD, "brief.json"));
-// Phase 2 switch (todos/optimise_time_and_usage.md Phase 2, docs/experiments/2026-11-22-parallel-phase2): only when the video's
+// Phase 2 switch (todos/4_optimise_time_and_usage.md Phase 2, docs/experiments/2026-11-22-parallel-phase2): only when the video's
 // brief.json says "parallel": true. Then: music and sound effects run during the 3D build (2.3; music only with 5 GB RAM free) and the
 // log shows shots built and when each shot appeared (2.5). Tested and reverted on 22 Nov: parallel 3D parts (2.1) and one file per
 // place (2.2) were slower and used 30% more tokens (code kept in the experiment's code-parallel/). Normal videos run exactly as before.
@@ -107,6 +107,9 @@ function watchShots(it) {
 
 /* ---------------------------------------------------------------- stages */
 const shots = () => (readJson(V("storyboard.json"))?.scenes || []).flatMap((s) => s.shots.map((sh, k) => ({ scene: s.id, k, ...sh })));
+/** AI motion: finished Wan clips (assets/clips/<name>.mp4) vs the shots the final timeline still plays as clips. */
+const clipCount = () => ({ made: shots().filter((s) => fs.existsSync(V("assets", "clips", `s${s.scene}_${s.k}.mp4`))).length,
+  kept: (readJson(V("project", "timeline.json"), {})?.scenes || []).filter((x) => x.engine === "clip").length });
 const shotFile = (s) => V("assets", "images", `s${s.scene}_${s.k}.png`);
 const sb = () => readJson(V("storyboard.json"));
 const prompt = (s) => {
@@ -137,7 +140,14 @@ const heroFile = (who) => V("characters", `${slug(who)}-hero.png`);
 const objFile = (file) => V("characters", `obj-${slug(path.basename(file).replace(/\.[a-z]+$/, ""))}.png`);
 const objRefs = (s) => (WAN() ? (s.objects || []).map(objFile).filter((f) => fs.existsSync(f)).slice(0, 2) : []);
 const heroRefs = (s) => [...(WAN() ? (s.cast || []).map(heroFile).filter((f) => fs.existsSync(f)).slice(0, 3) : []), ...objRefs(s)].slice(0, 4);
-const refPrompt = (s) => (heroRefs(s).length ? `The same characters${objRefs(s).length ? " and objects" : ""} as the reference images: same faces, hair, clothes and colours${objRefs(s).length ? "; objects keep their exact shape, parts and colours" : ""}. ${prompt(s)}` : prompt(s));
+/** What a character is (storyboard "kinds", 26 Nov 2026): null for older storyboards, which keep the person wording. */
+const kindOf = (who) => { const k = (sb() || {}).kinds?.[who]; return k && k.kind && k.kind !== "human" ? k : null; };
+const sameLine = (s) => {
+  const cast = (s.cast || []).filter((n) => fs.existsSync(heroFile(n))), animals = cast.filter(kindOf), people = cast.length - animals.length;
+  const a = "same animal species, body shape and natural animal posture, same fur, skin or shell colours and markings";
+  return !animals.length ? "same faces, hair, clothes and colours" : !people ? a : `people keep the same faces, hair, clothes and colours; animals keep the ${a}`;
+};
+const refPrompt = (s) => (heroRefs(s).length ? `The same characters${objRefs(s).length ? " and objects" : ""} as the reference images: ${sameLine(s)}${objRefs(s).length ? "; objects keep their exact shape, parts and colours" : ""}. ${prompt(s)}` : prompt(s));
 const imageArgs = (s, seed) => [T("image.py"), refPrompt(s), shotFile(s), String(B.imageW), String(B.imageH), String(seed), B.imageModel || "schnell", heroRefs(s).join(",")];
 const drawShot = (s, i) => (fs.existsSync(shotFile(s)) ? Promise.resolve() : sh(PY, imageArgs(s, s.seed ?? 7 + i), "3-images.log"));
 async function redraw(list, it, log) {
@@ -150,6 +160,25 @@ async function redraw(list, it, log) {
     fs.rmSync(shotFile({ scene: r.scene, k: r.shot }).replace(".png", "_fg.png"), { force: true });   // its 2.5D layer is redone too
     await sh(PY, imageArgs({ scene: r.scene, k: r.shot, ...shot }, shot.seed), log);
   }
+}
+/** Story beats (docs/experiments/2026-11-28-story-beats): AI motion shots with a storyboard "beat" (what the picture must show);
+ *  "key" ones must show it before Wan runs, because Wan only animates what the picture already holds. */
+const BEATS = () => WAN() && shots().some((s) => s.beat);
+const keyBeat = (n) => shots().find((s) => `s${s.scene}_${s.k}` === n && s.key && s.beat);
+/** The checker's redo list, plus any key-beat shot it marked missing but did not send back (its rule: a missing key beat is always a redo). */
+function forceBeats(r) {
+  const redo = [...(r?.redo || [])], has = new Set(redo.map((x) => `s${x.scene}_${x.shot}`));
+  for (const [n, v] of Object.entries(r?.beats || {})) {
+    const s = keyBeat(n); if (s && !/^shown/i.test(String(v)) && !has.has(n)) redo.push({ scene: s.scene, shot: s.k, reason: `key beat ${v}`, seed: (s.seed || 7) + 211 });
+  }
+  return redo;
+}
+/** Key beats shown after the picture check (latest verdict per shot wins) -> assets/beat-check.json. */
+function beatCount() {
+  const beats = {}; for (const f of ["image-review.json", "image-review-2.json", "image-review-3.json", "image-review-4.json"]) Object.assign(beats, readJson(V(f), {})?.beats || {});
+  const key = shots().filter((s) => s.key && s.beat).map((s) => `s${s.scene}_${s.k}`), shown = key.filter((n) => /^shown/i.test(String(beats[n] || "")));
+  const out = { key: key.length, shown: shown.length, missing: key.filter((n) => !shown.includes(n)).map((n) => ({ shot: n, note: beats[n] || "not checked" })), beats };
+  fs.writeFileSync(V("assets", "beat-check.json"), JSON.stringify(out, null, 1)); return out;
 }
 /** Apple Vision face distance from every shot to its cast's references -> assets/face-check.json (advice for the checkers). */
 function faceCheck() {
@@ -172,13 +201,15 @@ function freeMusic() {
   if (spawnSync("sh", ["-c", "lsof -ti tcp:8001"], { encoding: "utf8" }).stdout.trim()) spawnSync("sh", ["-c", "lsof -ti tcp:8001 | xargs kill; sleep 3"]);
 }
 const PICS = () => B.pictures !== false;   // looks that draw AI pictures (2D looks and the 3D AI motion look)
+const MOVE_RATIO = 0.75;                  // AI motion (Shorts and long videos): share of shots Wan animates (user asked 70-80%, 29 Nov 2026)
 const WAN = () => !!B.wan;                 // 3D AI motion: each shot's picture is animated by Wan 2.2
 /** AI motion V4 speed plan of a shot: [[seconds into the shot, speed], ...] (speed 1 = real time, 1.6 = hurry, 0.5 = slow-mo).
- *  From the storyboard ("speed" keys, or a word: "hurry" | "normal" | "slow"); default 1.25 because Wan's own motion is slow. */
-const SPEED_WORDS = { hurry: [[0, 1.6]], fast: [[0, 1.6]], normal: [[0, 1.25]], calm: [[0, 1.0]], slow: [[0, 0.6]] };
+ *  From the storyboard ("speed" keys, or a word: "hurry" | "normal" | "slow"). Approved 26 Nov 2026
+ *  (docs/experiments/2026-11-25-animal-characters/speed): Wan's own 1.0x is normal speed; fast shots 1.25x; slow stays 0.6x. */
+const SPEED_WORDS = { hurry: [[0, 1.25]], fast: [[0, 1.25]], normal: [[0, 1.0]], calm: [[0, 1.0]], slow: [[0, 0.6]] };
 function speedPlan(s) {
   const v = s.speed; if (Array.isArray(v) && v.length && v.every((k) => Array.isArray(k) && k.length === 2)) return v;
-  if (typeof v === "number") return [[0, v]]; return SPEED_WORDS[v] || [[0, 1.25]];
+  if (typeof v === "number") return [[0, v]]; return SPEED_WORDS[v] || [[0, 1.0]];
 }
 /** Seconds of source motion needed to play `dur` seconds at this speed plan (same smooth ramps as tools/speed_ramp.py). */
 function speedSource(keys, dur) {
@@ -199,7 +230,12 @@ const items = [
       for (const [i, [who, desc]] of cs.entries()) {
         const out = heroFile(who); if (fs.existsSync(out)) continue;
         it.detail = `${who} (${i + 1} of ${cs.length})`; it.frac = i / cs.length;
-        await sh(PY, [T("image.py"), `3D animated feature film character, Pixar style, high detail CG render. ${who}: ${desc}. Full body, standing straight facing the camera, arms relaxed at the sides, exactly two hands, friendly natural expression. Plain light grey studio background, soft even studio light, sharp focus, clean character design reference.`,
+        // per kind (approved 26 Nov 2026, docs/experiments/2026-11-25-animal-characters): an animal is drawn in its own natural pose,
+        // never "standing straight, arms at the sides, two hands" (that made every fish, crab and dormouse stand like a person)
+        const k = kindOf(who), body = !k ? "Full body, standing straight facing the camera, arms relaxed at the sides, exactly two hands, friendly natural expression."
+          : k.kind === "object" ? `The whole ${k.species || "object"}, ${k.pose || "resting naturally"}. Its real shape, parts and materials, not a person: no human body, arms or hands it does not really have.`
+          : `Full body, ${k.pose || `the natural pose of a real ${k.species || "animal"}`}. A real animal body and posture, not a person: no human arms, hands, legs or clothes, not standing upright like a person. Friendly natural expression.`;
+        await sh(PY, [T("image.py"), `3D animated feature film character, Pixar style, high detail CG render. ${who}: ${desc}. ${body} Plain light grey studio background, soft even studio light, sharp focus, clean character design reference.`,
           out, "768", "1024", String(11 + i), "klein"], "3-heroes.log");
       }
       // objects the storyboard names from the model library (shot "objects"): one reference picture each
@@ -240,34 +276,46 @@ const items = [
       const all = shots().filter((s) => !fs.existsSync(shotFile(s))); it.est = Math.max(30, all.length * 75);
       for (const [i, s] of all.entries()) { it.detail = `picture ${i + 1} of ${all.length}`; it.frac = i / all.length; await drawShot(s, i); }
     } },
-  { id: "check", when: PICS, step: 1, label: "Check vs characters, redraw", est: 240, out: "image-review.json",
+  { id: "check", when: PICS, step: 1, label: "Check vs characters, redraw", est: 240, out: "image-check-done.json",   // written last: a stopped check continues (28 Nov)
     run: async (it) => {
       it.detail = "face check"; faceCheck();
+      const BT = BEATS() ? " Also do the BEAT TEST." : "";
       const frames = shots().filter((s) => fs.existsSync(shotFile(s))).map((s) => `s${s.scene}_${s.k}`);
-      if (frames.length <= 36) await agent("visual-artist", `Video folder: ${rel(VD)}. CHECK JOB: check all frames (use characters/ and assets/face-check.json) and write image-review.json.`, "4-image-check.log");
+      if (fs.existsSync(V("image-review.json"))) { /* first round already done (a resumed run): continue with the re-checks */ }
+      else if (frames.length <= 36) await agent("visual-artist", `Video folder: ${rel(VD)}. CHECK JOB: check all frames (use characters/ and assets/face-check.json) and write image-review.json.${BT}`, "4-image-check.log");
       else {   // a long video: check 30 frames per agent run (each part is kept, so a re-run continues), then join the parts
-        const all = [], notes = [];
+        const all = [], notes = [], beats = {};
         for (let i = 0, n = 1; i < frames.length; i += 30, n++) {
           const file = `image-review-part${n}.json`;
           if (!fs.existsSync(V(file))) {
             it.detail = `checking frames ${i + 1}-${Math.min(frames.length, i + 30)} of ${frames.length}`;
-            await agent("visual-artist", `Video folder: ${rel(VD)}. CHECK JOB, a long video checked in parts: check only these frames: ${frames.slice(i, i + 30).join(", ")} (use characters/ and assets/face-check.json). Write ${file}.`, "4-image-check.log");
+            await agent("visual-artist", `Video folder: ${rel(VD)}. CHECK JOB, a long video checked in parts: check only these frames: ${frames.slice(i, i + 30).join(", ")} (use characters/ and assets/face-check.json). Write ${file}.${BT}`, "4-image-check.log");
           }
-          const r = readJson(V(file)) || {}; all.push(...(r.redo || [])); if (r.notes) notes.push(r.notes);
+          const r = readJson(V(file)) || {}; all.push(...(r.redo || [])); Object.assign(beats, r.beats || {}); if (r.notes) notes.push(r.notes);
         }
-        fs.writeFileSync(V("image-review.json"), JSON.stringify({ redo: all, notes: notes.join(" | ") }, null, 1));
+        fs.writeFileSync(V("image-review.json"), JSON.stringify({ redo: all, beats, notes: notes.join(" | ") }, null, 1));
       }
-      let redo = readJson(V("image-review.json"))?.redo || [];
-      // every redraw is checked again (a redraw can fail the same way); up to 3 rounds, then whatever is left goes to the reviewer
+      let prev = "image-review.json", redo = forceBeats(readJson(V(prev)));
+      // every redraw is checked again (a redraw can fail the same way); up to 3 rounds, then whatever is left goes to the reviewer.
+      // Each round keeps its file, so a stopped or failed run continues from the round it was in (a redraw newer than the review that
+      // asked for it is kept, not drawn again).
       for (let round = 2; redo.length && round <= 4; round++) {
-        await redraw(redo, it, "4-image-check.log");
-        it.detail = `re-checking ${redo.length} redrawn frame(s), round ${round}`; faceCheck();
-        const list = redo.map((r) => `s${r.scene}_${r.shot}`).join(", ");
         const file = `image-review-${round}.json`;
-        await agent("visual-artist", `Video folder: ${rel(VD)}. CHECK JOB, re-check only these redrawn frames: ${list}. Write ${file}.${round === 4 ? " This is the last round: only list a frame if it is clearly broken." : ""}`, "4-image-check.log");
-        redo = round < 4 ? readJson(V(file))?.redo || [] : [];
+        if (!fs.existsSync(V(file))) {
+          const asked = fs.statSync(V(prev)).mtimeMs, made = (r) => { const f = shotFile({ scene: r.scene, k: r.shot }); return fs.existsSync(f) && fs.statSync(f).mtimeMs > asked; };
+          await redraw(redo.filter((r) => !made(r)), it, "4-image-check.log");
+          it.detail = `re-checking ${redo.length} redrawn frame(s), round ${round}`; faceCheck();
+          const names = redo.map((r) => `s${r.scene}_${r.shot}`), list = names.join(", ");
+          const twice = BT && round >= 3 ? names.filter(keyBeat) : [];   // a key beat redrawn twice: the next redraw is a close-up of the action
+          const close = twice.length ? ` Key beat shot(s) ${twice.join(", ")} were redrawn twice already: if a key beat is still missing, write a close-up imagePrompt that frames only the action.` : "";
+          await agent("visual-artist", `Video folder: ${rel(VD)}. CHECK JOB, re-check only these redrawn frames: ${list}. Write ${file}.${BT}${close}${round === 4 ? " This is the last round: only list a frame if it is clearly broken." : ""}`, "4-image-check.log");
+        }
+        redo = round < 4 ? forceBeats(readJson(V(file))) : [];
         if (round === 4) { const left = readJson(V(file))?.redo || []; if (left.length) fs.writeFileSync(V("image-unresolved.json"), JSON.stringify(left, null, 1)); }
+        prev = file;
       }
+      const b = BT ? beatCount() : null; if (b) it.detail = `Key beats shown: ${b.shown} of ${b.key}`;
+      fs.writeFileSync(V("image-check-done.json"), JSON.stringify({ done: new Date().toISOString(), ...(b ? { keyBeats: b.key, shown: b.shown } : {}) }, null, 1));
     } },
   { id: "layers", when: PICS, step: 1, label: "Cut out 2.5D layers (Apple Vision)", est: 15, out: null,
     run: async (it) => {
@@ -277,8 +325,12 @@ const items = [
         try { await sh("bash", [T("cutout.sh"), shotFile(s), fg], "4b-layers.log"); } catch { /* no subject found: scene falls back to a plain picture */ }
       }
     } },
-  { id: "voice", step: 2, label: "Voiceover (Kokoro)", est: 90, out: "assets/voice.wav",
-    run: (it) => sh(PY, [T("voice.py"), VD], "5-voice.log", (l) => { const m = /^line (\d+)\/(\d+)/.exec(l); if (m) { it.frac = m[1] / m[2]; it.detail = l; } }) },
+  { id: "voice", step: 2, label: `Voiceover (${{ chatterbox: "Chatterbox", qwen: "Qwen3-TTS" }[B.voiceEngine] || "Kokoro"})`, est: 90, out: "assets/voice.wav",   // the chosen voice (config/voices.json)
+    run: (it) => {   // the chosen voice (config/voices.json, brief.json voiceEngine) sets the time guess: seconds per line x lines
+      const VC = readJson(J("config", "voices.json"), {}) || {}, eng = VC.engines?.[B.voiceEngine || VC.default] || {};
+      const n = (readJson(V("script.json"))?.lines || []).length; if (n && eng.secPerLine) it.est = Math.max(30, n * eng.secPerLine);
+      if (eng.short) it.detail = eng.short;
+      return sh(PY, [T("voice.py"), VD], "5-voice.log", (l) => { const m = /^line (\d+)\/(\d+)/.exec(l); if (m) { it.frac = m[1] / m[2]; it.detail = l; } }); } },
   { id: "captions", step: 2, label: "Word-by-word captions (whisper)", est: 30, out: "assets/captions.json",
     run: () => sh(PY, [T("captions.py"), VD], "6-captions.log") },
   { id: "music", step: 2, label: "Background music (ACE-Step)", est: 180, out: "assets/music.wav", optional: true,
@@ -287,7 +339,7 @@ const items = [
     run: () => agent("sound-designer", `Video folder: ${rel(VD)}. Write assets/sfx.json.`, "7b-sfx.log") },
   { id: "motion", when: WAN, step: 3, label: "Animate shots (Wan AI motion)", est: 1800, out: null,
     // first guess before the step runs: ~14 min per moving shot (measured on a 16 GB Mac), so the panel is honest from the start
-    guess: () => Math.max(900, (shots().filter((s) => s.engine !== "kinetic" && (B.format === "short" || s.move === true)).length || 8) * 820 + 120),
+    guess: () => Math.max(900, (Math.ceil(shots().filter((s) => s.engine !== "kinetic").length * MOVE_RATIO) || 8) * 820 + 120),
     run: async (it) => {
       buildTimeline();   // shot lengths come from the voice timing
       const tl = readJson(V("project", "timeline.json")); const all = shots();
@@ -295,7 +347,11 @@ const items = [
       const W = { ...cfg.videoWan, ...(loc.videoWan || {}) }; const home = (x) => x.replace("{models}", (loc.models || cfg.models).replace(/^~/, process.env.HOME)).replace(/^~/, process.env.HOME);
       const portrait = B.height > B.width, ww = portrait ? W.width : W.height, wh = portrait ? W.height : W.width;
       // Shorts: every shot moves. Long videos: only shots the storyboard marks "move": true (the key moments).
-      const moving = all.map((s, i) => ({ ...s, dur: tl.scenes[i]?.duration || 3 })).filter((s) => s.engine !== "kinetic" && ((B.format === "short" && (B.targetSec || 30) <= 45) || s.move === true));   // a 30 s short animates every shot; anything longer only its "move" shots
+      // Shorts and long videos: ~75% of shots move (user 29 Nov 2026): "move"/key shots first, then the longest; the rest stay stills with camera moves.
+      const cand = all.map((s, i) => ({ ...s, dur: tl.scenes[i]?.duration || 3 })).filter((s) => s.engine !== "kinetic");
+      const want = Math.ceil(cand.length * MOVE_RATIO);
+      const pick = new Set([...cand].sort((a, b) => (b.move === true || b.key === true) - (a.move === true || a.key === true) || b.dur - a.dur).slice(0, want));
+      const moving = cand.filter((s) => pick.has(s));
       fs.mkdirSync(V("assets", "clips", "raw"), { recursive: true }); fs.mkdirSync(V("assets", "clips", "in"), { recursive: true });
       const jobs = [];
       for (const s of moving) {
@@ -303,22 +359,51 @@ const items = [
         if (fs.existsSync(raw) || !fs.existsSync(shotFile(s))) continue;
         const inp = V("assets", "clips", "in", `${name}.png`);
         spawnSync("magick", [shotFile(s), "-resize", `${ww}x${wh}^`, "-gravity", "center", "-extent", `${ww}x${wh}`, inp]);
-        // AI motion V4: Wan makes enough source to play the shot at its speed plan (default 1.25x: Wan's own motion is slow)
+        // AI motion V4: Wan makes enough source to play the shot at its speed plan (default 1.0x = normal speed)
         const secs = Math.min(5, Math.max(1.7, speedSource(speedPlan(s), s.dur + 0.45)));
         const frames = Math.min(121, 4 * Math.ceil((secs * 24 - 1) / 4) + 1);
         const what = s.motionPrompt || `${s.action || s.imagePrompt}. Natural character motion, gentle camera move`;
-        jobs.push({ image: inp, out: raw, frames, seed: s.seed ?? 42, prompt: `3D animated feature film shot, modern CG animation. ${what}. Consistent faces and clothes, ${B.lookStyle || "warm cinematic light"}.` });
+        // Wan 5B only locks frame 0 to the picture and then follows the text, so a name alone ("Hazel") let it drift into a cat.
+        // Animals/creatures/objects: their locked look goes FIRST, plus this shot's props (or Wan drops them), then a keep line.
+        // People keep the old wording. Approved 26 Nov 2026 (docs/experiments/2026-11-25-animal-characters: 4 of 4 clips kept the dormouse).
+        const SB = sb() || {}, beasts = (s.cast || []).filter(kindOf), people = (s.cast || []).length - beasts.length;
+        const looks = beasts.map((n) => (SB.characters?.[n] || n).replace(s.props ? /,?\s*(wearing )?no clothes/gi : /$^/, "")).join("; ");
+        const keep = beasts.map((n) => { const k = kindOf(n); return `the same ${k.species || "animal"} as in the image from the first frame to the last${k.keep ? `: ${k.keep}` : ""}${k.kind === "object" ? "" : `, a real ${k.species || "animal"} body and posture`}`; }).join("; ");
+        const head = beasts.length ? `${looks}${s.props ? `. In this shot: ${s.props}` : ""}. ` : "";
+        const tail = beasts.length ? ` ${keep[0].toUpperCase()}${keep.slice(1)}${s.props ? `, still with ${s.props}` : ""}.` : "";
+        // A shot with nobody in it (cast []) must not ask for faces: "Consistent faces and clothes ... expressive faces" made Wan
+        // put a boy into an empty seagrass shot (docs/experiments/2026-11-26-aimotion-short-test, clip s3_1, 27 Nov 2026).
+        const empty = !(s.cast || []).length;
+        const guard = people ? "Consistent faces and clothes, " : empty ? "Only what is already in the picture moves: no new people, animals or faces appear. " : "";
+        const look = (B.lookStyle || "warm cinematic light").replace(empty ? /,?\s*expressive faces/gi : /$^/, "");
+        jobs.push({ image: inp, out: raw, frames, seed: s.seed ?? 42, prompt: `3D animated feature film shot, modern CG animation. ${head}${what.replace(/\.+$/, "")}.${tail} ${guard}${look}.` });
       }
       if (jobs.length) {
         // Wan needs ~22 GB with swap: a music server left running (ACE-Step on :8001, ~7-18 GB) gets it killed by macOS. Free it first.
         it.detail = "freeing memory (closing the music server if open)"; freeMusic();
         it.est = jobs.length * 820 + 120; it.detail = `reading ${jobs.length} motion prompt(s)`;
         fs.writeFileSync(V("assets", "clips", "jobs.json"), JSON.stringify({ model_dir: home(W.model), w: ww, h: wh, jobs }, null, 1));
-        const t0 = Date.now();
-        await sh(home(W.python), [T("wan_i2v.py"), "--jobs", V("assets", "clips", "jobs.json")], "8a-motion.log", (l) => {
-          const m = /^clip (\d+)\/(\d+)/.exec(l); if (m) { it.frac = (m[1] - 1) / m[2]; it.detail = `clip ${m[1]} of ${m[2]} (~${fmtDur((Date.now() - t0) / 1000)} so far)`; }
-          const d = /Diffusion:\s+(\d+)%/.exec(l); if (d && it.detail) it.detail = it.detail.replace(/ · .*$/, "") + (d[1] === "100" ? " · turning into frames" : ` · motion ${d[1]}%`);
-        });
+        const t0 = Date.now(), lp = path.join(LOG, "8a-motion.log"), made = () => jobs.filter((j) => fs.existsSync(j.out)).length;
+        // macOS sometimes stops a long GPU job mid-decode ("[METAL] Command buffer execution failed: Impacting Interactivity").
+        // Clips made so far are kept and the read prompts are saved (prompts.safetensors), so Wan simply starts again on the
+        // rest. Gives up after 3 such stops in a row with no new clip, or at once on any other error.
+        for (let stops = 0; ; ) {
+          const had = made(); let gpu = false;
+          try {
+            await sh(home(W.python), [T("wan_i2v.py"), "--jobs", V("assets", "clips", "jobs.json")], "8a-motion.log", (l) => {
+              // a re-run only lists the clips still to make, so count the finished files instead of python's own "clip i/n"
+              if (/^clip \d+\/\d+/.test(l)) { it.frac = made() / jobs.length; it.detail = `clip ${made() + 1} of ${jobs.length} (~${fmtDur((Date.now() - t0) / 1000)} so far)`; }
+              const d = /Diffusion:\s+(\d+)%/.exec(l); if (d && it.detail) it.detail = it.detail.replace(/ · .*$/, "") + (d[1] === "100" ? " · turning into frames" : ` · motion ${d[1]}%`);
+              if (/\[METAL\]/.test(l)) gpu = true;
+            });
+            break;
+          } catch (e) {
+            stops = made() > had ? 1 : stops + 1;
+            if (!gpu || stops >= 3) throw e;
+            fs.appendFileSync(lp, `\n### GPU stop (${made()} of ${jobs.length} clips made): starting Wan again (${stops} in a row)\n`);
+            it.detail = `GPU stop, starting again (${made()} of ${jobs.length} clips made)`;
+          }
+        }
       }
       it.detail = "matching colours + balanced grade";
       fs.writeFileSync(V("assets", "clips", "grade.json"), JSON.stringify({ width: B.width, height: B.height, fps: B.fps || 30,
@@ -374,6 +459,18 @@ const items = [
       const fx = (readJson(V("review.json"))?.fixes || []).filter((f) => f.rank === "P0" || f.rank === "P1");
       it.detail = `${fx.length} fix(es)`;
       await agent("animator", `Video folder: ${rel(VD)}. ${fx.length ? "Fix job: fix the P0 and P1 items in review.json, re-render, then do your self-check" : "Self-check job only (reviewer found no P0/P1)"}, and write review.md.`, "10b-fix.log");
+      // AI motion: the fixer may turn at most ~30% of the Wan clips into stills (the user, 26 Nov 2026: the Hazel video kept 0 of 30,
+      // the Short 5 of 12, and the dive, the best action shot, became a still). Over the limit: one more fixer pass to put clips back.
+      if (WAN()) {
+        let c = clipCount(); const min = Math.ceil(c.made * 0.7);
+        if (c.made && c.kept < min) {
+          it.detail = `only ${c.kept} of ${c.made} clips kept, putting clips back`;
+          await agent("animator", `Video folder: ${rel(VD)}. Clip check job: only ${c.kept} of ${c.made} finished Wan clips are still engine "clip" in project/timeline.json; at least ${min} must stay clips (at most 30% may become stills). Put dropped clips back (engine "clip" + clip path clips/<name>.mp4) unless their frames show a named fault you can point to (a different species, a stranger or new face, a melting face, extra limbs). A short bad end is fixed by playing only the good part, not by dropping the clip. Re-render, look at the frames of every clip you put back, and update review.md.`, "10b-fix.log");
+          c = clipCount();
+        }
+        it.detail = `Wan clips: ${c.kept} of ${c.made} kept`;
+        fs.appendFileSync(V("review.md"), `\n\nWan clips: ${c.kept} of ${c.made} kept in the final (pipeline count).\n`);
+      }
     } },
   { id: "thumb", step: 4, label: "Thumbnail + YouTube text", est: 150, out: "thumbnail.png",
     run: async () => {
@@ -477,4 +574,6 @@ for (const it of items) {
   tick(true);
 }
 clearInterval(timer); tick(true);
-console.log(`\n  ${pc.green("✔ Done")} in ${fmtDur((Date.now() - t0) / 1000)}\n  ${pc.bold("Video:")}     ${rel(V("final.mp4"))}\n  ${pc.bold("Thumbnail:")} ${rel(V("thumbnail.png"))}\n  ${pc.bold("Upload text:")} ${rel(V("youtube.md"))}\n`);
+const CC = WAN() ? clipCount() : null;
+const BC = readJson(V("assets", "beat-check.json"), null);   // story beats (picture check), when the storyboard had any
+console.log(`\n  ${pc.green("✔ Done")} in ${fmtDur((Date.now() - t0) / 1000)}\n  ${pc.bold("Video:")}     ${rel(V("final.mp4"))}\n${BC?.key ? `  ${pc.bold("Key beats:")} ${BC.shown} of ${BC.key} shown in the pictures\n` : ""}${CC?.made ? `  ${pc.bold("Wan clips:")} ${CC.kept} of ${CC.made} kept\n` : ""}  ${pc.bold("Thumbnail:")} ${rel(V("thumbnail.png"))}\n  ${pc.bold("Upload text:")} ${rel(V("youtube.md"))}\n`);

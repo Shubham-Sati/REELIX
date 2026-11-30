@@ -1,64 +1,73 @@
 {
-  "_about": "Where REELIX finds its free local models. scripts/setup.sh installs them under {models} (default ~/.reelix). A laptop can override any value in config/models.local.json (not in git), e.g. to use models that already live in another folder: scripts/setup.sh --use-existing <folder>.",
-  "models": "~/.reelix",
-  "image": {
-    "engine": "FLUX.1 schnell 4-bit (Apache-2.0, commercial OK)",
-    "bin": "{models}/venv-image/bin/mflux-generate",
-    "model": "{models}/flux1-schnell-4bit",
-    "steps": 4
+ "_about": "Where REELIX finds its free local models. scripts/setup.sh installs them under {models} (default ~/.reelix). A laptop can override any value in config/models.local.json (not in git), e.g. to use models that already live in another folder: scripts/setup.sh --use-existing <folder>.",
+ "models": "~/.reelix",
+ "image": {
+  "engine": "FLUX.1 schnell 4-bit (Apache-2.0, commercial OK)",
+  "bin": "{models}/venv-image/bin/mflux-generate",
+  "model": "{models}/flux1-schnell-4bit",
+  "steps": 4
+ },
+ "voice": {
+  "engine": "Kokoro-82M (Apache-2.0); expressive: Chatterbox multilingual v3 (MIT), Qwen3-TTS 1.7B VoiceDesign (Apache-2.0)",
+  "bin": "{models}/venv-voice/bin/mlx_audio.tts.generate",
+  "model": "mlx-community/Kokoro-82M-bf16",
+  "voices": {
+   "narrator-male": "bm_george",
+   "narrator-female": "bf_emma",
+   "man-1": "am_michael",
+   "man-2": "am_adam",
+   "man-3": "bm_lewis",
+   "woman-1": "af_heart",
+   "woman-2": "af_bella",
+   "girl": "af_sky",
+   "boy": "am_puck",
+   "old-man": "bm_daniel",
+   "old-woman": "bf_isabella"
   },
-  "voice": {
-    "engine": "Kokoro-82M (Apache-2.0)",
-    "bin": "{models}/venv-voice/bin/mlx_audio.tts.generate",
-    "model": "mlx-community/Kokoro-82M-bf16",
-    "voices": {
-      "narrator-male": "bm_george",
-      "narrator-female": "bf_emma",
-      "man-1": "am_michael",
-      "man-2": "am_adam",
-      "man-3": "bm_lewis",
-      "woman-1": "af_heart",
-      "woman-2": "af_bella"
-    }
-  },
-  "captions": {
-    "engine": "whisper.cpp large-v3-turbo",
-    "bin": "whisper-cli",
-    "model": "~/.cache/whisper/ggml-large-v3-turbo-q5_0.bin"
-  },
-  "music": {
-    "engine": "ACE-Step 1.5 (Apache-2.0)",
-    "dir": "{models}/ace-step",
-    "api": "http://127.0.0.1:8001"
-  },
-  "videoWan": {
-    "engine": "Wan 2.2 TI2V-5B, FastWan DMD 3-step MLX (Apache-2.0, commercial OK); runs with mlx-video (MIT)",
-    "python": "{models}/venv-video/bin/python",
-    "model": "{models}/fastwan2.2-ti2v-5b-mlx",
-    "width": 480,
-    "height": 832,
-    "about": "3D AI motion look: animates each shot's picture (~2 min motion + ~10 min tiled decode per 3-4 s clip on a 16 GB Mac). Download: lBroth/FastWan2.2-TI2V-5B-MLX (24 GB)."
-  },
-  "upscale": {
-    "engine": "Real-ESRGAN ncnn-vulkan v0.2.5.0, model realesr-animevideov3 (BSD-3, commercial OK)",
-    "bin": "{models}/realesrgan/realesrgan-ncnn-vulkan",
-    "model": "realesr-animevideov3",
-    "scale": 3,
-    "about": "AI motion look: sharpens Wan clips (480x832) before they are scaled to full size, ~25 s per 3 s clip. Download: github.com/xinntao/Real-ESRGAN releases, realesrgan-ncnn-vulkan-20220424-macos.zip"
-  },
-  "notUsed": {
-    "flux-kontext-q4": "non-commercial licence",
-    "edge-tts": "no commercial licence"
-  },
-  "cutout": {
-    "bin": "{models}/bin/cutout",
-    "about": "REELIX's own Apple Vision cut-out (tools/cutout.swift), built by tools/cutout.sh on first use"
-  },
-  "imageKlein": {
-    "engine": "FLUX.2 klein 4B (Apache-2.0; the 9B is non-commercial, never use it)",
-    "bin": "{models}/venv-image/bin/mflux-generate-flux2",
-    "model": "{models}/flux2-klein-4b",
-    "steps": 4,
-    "quantize": 4
+  "expressive": {
+   "chatterbox": "mlx-community/chatterbox-multilingual-v3",
+   "qwen": "mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-bf16",
+   "_about": "config/voices.json lists the choices. chatterbox copies a Kokoro sample of the speaker's voice; qwen designs the voice from script.json voiceDesign."
   }
+ },
+ "captions": {
+  "engine": "whisper.cpp large-v3-turbo",
+  "bin": "whisper-cli",
+  "model": "~/.cache/whisper/ggml-large-v3-turbo-q5_0.bin"
+ },
+ "music": {
+  "engine": "ACE-Step 1.5 (Apache-2.0)",
+  "dir": "{models}/ace-step",
+  "api": "http://127.0.0.1:8001"
+ },
+ "videoWan": {
+  "engine": "Wan 2.2 TI2V-5B, FastWan DMD 3-step MLX (Apache-2.0, commercial OK); runs with mlx-video (MIT)",
+  "python": "{models}/venv-video/bin/python",
+  "model": "{models}/fastwan2.2-ti2v-5b-mlx",
+  "width": 480,
+  "height": 832,
+  "about": "3D AI motion look: animates each shot's picture (~2 min motion + ~10 min tiled decode per 3-4 s clip on a 16 GB Mac). Download: lBroth/FastWan2.2-TI2V-5B-MLX (24 GB)."
+ },
+ "upscale": {
+  "engine": "Real-ESRGAN ncnn-vulkan v0.2.5.0, model realesr-animevideov3 (BSD-3, commercial OK)",
+  "bin": "{models}/realesrgan/realesrgan-ncnn-vulkan",
+  "model": "realesr-animevideov3",
+  "scale": 3,
+  "about": "AI motion look: sharpens Wan clips (480x832) before they are scaled to full size, ~25 s per 3 s clip. Download: github.com/xinntao/Real-ESRGAN releases, realesrgan-ncnn-vulkan-20220424-macos.zip"
+ },
+ "notUsed": {
+  "flux-kontext-q4": "non-commercial licence",
+  "edge-tts": "no commercial licence"
+ },
+ "cutout": {
+  "bin": "{models}/bin/cutout",
+  "about": "REELIX's own Apple Vision cut-out (tools/cutout.swift), built by tools/cutout.sh on first use"
+ },
+ "imageKlein": {
+  "engine": "FLUX.2 klein 4B (Apache-2.0; the 9B is non-commercial, never use it)",
+  "bin": "{models}/venv-image/bin/mflux-generate-flux2",
+  "model": "{models}/flux2-klein-4b",
+  "steps": 4,
+  "quantize": 4
+ }
 }

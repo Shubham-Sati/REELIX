@@ -9,6 +9,7 @@ const rows = [
   ["  --length <length>", "How long. A short: 30, 60, 90 or 120 seconds (default 30, only these). A video: standard, long or deep (about 2.5, 5 or 10 minutes; default standard) or your own length in minutes, 1.5 to 12 (--length 7). Longer means deeper research, more chapters and much more time to make."],
   ["  --style explainer|animated", "Explainer / Tutorial (teach a thing) or Animated / Motion Graphics (tell a story). It decides which looks the next question offers."],
   ["  --look painted|cartoon|aimotion|toy3d", "Answer the look question: painted / cartoon are 2D AI pictures (Animated style); aimotion (AI motion, Wan) and toy3d (Lego, built in code) are 3D and work with both styles. Flags are not restricted by style; the questions are."],
+  ["  --voice classic|chatterbox|qwen", "Answer the voice question: classic (Kokoro, one tone, fastest), chatterbox (Expressive A: the classic voices with feelings per line) or qwen (Expressive B: voices made from a description, feelings and acting notes per line). Samples: library/voices/samples/."],
   ["  --yes", "Start without asking \"Start making this video?\"", ["reelix moon-dust --about \"Why moon dust is dangerous\" --format short --style animated --yes"]],
   ["", "Run the same command again after a stop or error: finished steps are kept."],
   ["FIND IDEAS"],

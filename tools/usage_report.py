@@ -5,7 +5,7 @@ Reads ~/.claude/projects/<this repo>/*.jsonl, keeps the sessions whose task name
 and counts per run: agent, model, steps (turns), tokens (input, cache write, cache read, output), the biggest conversation size
 (context = input + cache write + cache read of one turn), check pictures (still.sh / stills.sh calls), pictures opened, minutes.
 Writes <video>/logs/usage.json and prints a table. Turns are counted once per message id (Claude Code logs a message in parts).
-Part of the optimise plan, step 1.1 (todos/optimise_time_and_usage.md)."""
+Part of the optimise plan, step 1.1 (todos/4_optimise_time_and_usage.md)."""
 import collections, datetime, glob, json, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

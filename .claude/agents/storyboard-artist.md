@@ -14,6 +14,7 @@ Write `<video>/storyboard.json`:
   "accent": "#hex for labels/captions that suits the palette",
   "styleLine": "one style sentence appended to every image prompt (from formats.json imageStyle + your palette/lighting choice)",
   "characters": { "<Name>": "the LOCKED look, used word-for-word in EVERY prompt where they appear: kind (man/woman/animal), age, height and build, face shape, skin tone, hair (colour, length, style), facial hair stated positively (\"smooth clean-shaven chin and bare upper lip\" or \"short dark beard\"), eyes, clothes and colours" },
+  "kinds": { "<Name>": { "kind": "human|animal|creature|object", "species": "what it is in 2-4 words (young hazel dormouse, red crab, wooden robot)", "pose": "its natural full-body pose for a character reference picture", "keep": "its 4-6 must-not-change features, short" } },
   "anchors": { "<Name>": { "scene": 1, "shot": 2, "position": 1, "of": 1 } },   // shot = 0-based index in that scene's shots list (same as file names s<scene>_<shot>)
   "musicPrompt": "instrumental music description: genre, instruments, mood, bpm",
   "scenes": [ { "id": 1, "label": "SHORT KICKER e.g. FRANCE · 1782 (or empty)",
@@ -26,6 +27,18 @@ Characters (per video; read `.claude/skills/long-form-continuity-bible/SKILL.md`
 - Every person or animal who appears in more than one shot is a character. List them in "characters" and in each shot's "cast" (empty list when nobody is in frame).
 - Pick ONE anchor shot per character: the shot where they are clearest (front or three-quarter view, face fully visible, medium shot, nobody overlapping them). This shot is drawn FIRST and the character is cut out of it as the reference for every other shot. One shot can anchor several characters when they stand apart, side by side; "position" is their place counting from the left (1 = leftmost) and "of" is how many people are in that shot. Write the anchor shot's prompt so faces are clear and people do not overlap.
 - If no planned shot shows a character clearly, change one shot so it does. Never add extra shots just for references.
+- Every character also gets an entry in "kinds" (the user, 25 Nov 2026: never draw every character like a person). Know WHAT each
+  one is and how that kind looks, stands and moves:
+  - "human": a person; pose "standing, facing the camera, both arms relaxed".
+  - "animal" / "creature": a real animal body, never a person's: four legs on the ground, paws, tail, fins, shell, eight legs ...
+    Its "pose" is how that animal really stands or moves (dormouse: "crouched low on all four paws, three-quarter side view, long
+    tail curled behind"; fish: "swimming, side view, fins spread"; crab: "low and wide on its eight legs, claws raised"; snail:
+    "body stretched flat under its shell, feelers up"). Never "standing straight", "arms" or "hands" for an animal.
+  - "object": a thing that acts as a character (a robot, a car with eyes); keep its real shape and parts; pose = how it rests.
+  - "keep" names what must never change (dormouse: "round face, small round ears, big black eyes, golden-orange fur, long fluffy tail").
+  In every imagePrompt, an animal has an animal pose for that place (on land: on all fours or sitting on hind legs; in water:
+  swimming with the body level and legs paddling), never standing upright like a person. "exactly two hands" is for people only.
+  (docs/experiments/2026-11-25-animal-characters)
 TAGS (the user, 22 Nov 2026: a title chip over almost every shot "does not look good"): the top-band chips (scene "label", shot
   "label") are RARE. Give a shot a "label" only for the opening shot (the hook) or a special moment: the key number, date or term
   being taught, or the story's turning point, and mark that shot "special": true. About 3-4 per minute at most, never on two shots
@@ -48,16 +61,35 @@ Engines (mix them; one video should use at least 3 kinds):
   In an **explainer** this is the strongest engine, not a rare one: use it whenever a diagram, a cutaway, a labelled object or a building graph explains better than a picture.
 Looks (brief.json "look"): use brief.lookStyle as the base of "styleLine" word for word (2D looks), never a different style.
 3D AI motion look (brief.wan is true, look "aimotion"): pictures ARE drawn (FLUX.2 klein, Pixar-like) exactly like the 2D looks (imagePrompt, anchors, cast, brief.lookStyle in styleLine), then Wan 2.2 animates each picture into a 3-5 s clip. So, for every shot also write:
-- "motionPrompt": ONE short sentence of what moves in that clip, timed to its line: who does what (turns, points, smiles, walks two steps), what the scene does (flames flicker, smoke rises, clouds drift) and one gentle camera move. Plain motion only; the picture already holds the look. Keep actions small and natural (big actions like running across the frame look wrong in 3-5 s).
-- imagePrompt must show the START of that action (the pose before it happens), full bodies clear of the frame edges, exactly two hands per person (say "both arms relaxed" when the hands do nothing).
+- "motionPrompt": ONE short sentence with ONE clear action the viewer can name, timed to its line, said with a strong verb and
+  how big it is: "raises the clam high over his head and smashes it down on the stone, water splashes up", "pulls the stone out of
+  the fur fold under his arm", "dives head first into the water". The character does it in place (no running across the whole
+  frame in 3-5 s). No camera-move words unless the story needs one. Plain motion only; the picture already holds the look.
+  (Ollie Short, 28 Nov: "holds the clam on the stone" gave a still trickle; "raises it over his head and smashes it down", speed
+  hurry, gave the real hit from the same picture.)
+- "beat" (story beats, docs/experiments/2026-11-28-story-beats): one short line of what the viewer MUST see in this shot's picture
+  for the line to work, e.g. "the grey stone half out of a loose fur fold under his left arm". Wan only animates what the picture
+  already shows: a pocket, a crack, a prop in the paw must be IN the picture. Write imagePrompt so it shows the beat clearly (big,
+  in the middle band, nothing covering it). "key": true on the shots the story depends on (the main fact, the payoff, the turn;
+  about 1 in 3 shots): the picture check redraws those until the beat is visible.
+- Split a big payoff action (a hit, smash, throw, catch, crack) into two shots: the wind-up (clam raised high) and the hit
+  (smash, splash, crack), each with its own beat, the hit "speed": "hurry".
+- imagePrompt shows the action already under way at its clearest moment (the stone half out, the clam raised), not a calm pose
+  before it; full bodies clear of the frame edges, exactly two hands per person (say "both arms relaxed" when the hands do
+  nothing); animals in their natural animal pose (see "kinds"), and the pose the script says (a sea otter floats on its back,
+  belly up, never sits upright in the water). All shots of one scene say the same light and time of day in the same words.
+- "props" (when a character wears or carries something in that shot that is NOT in its locked look: a mask, a snorkel, a hat, a
+  basket): one short phrase, e.g. "a clear mica mask over her eyes tied with a green grass band, a pale-green reed snorkel in her
+  mouth". The pipeline adds it to the Wan prompt so the prop stays on for the whole clip (without it, Wan drops it).
 - "move": true for the key moments that need real acting (videos and Shorts longer than 45 s: about 1 shot in 4, the story beats and emotional moments, because every moving shot costs about 14 minutes; Shorts up to 45 s: every shot moves anyway). Other long-video shots use "parallax" or "image" with a camera move.
 - "objects" (optional, at most 2 per shot): an object that recurs across shots and must look the same each time (the family car, the house,
   the bus, the rocket) can take its shape from the model library: grep library/models/catalog.txt and list the file, e.g.
   "objects": ["models/kenney/car-kit/sedan.glb"]. The pipeline renders it once and klein copies its shape, parts and colours (each picture
   with a reference takes ~110 s instead of ~42 s, so only for objects that matter to the story; the reference is copied closely, so pick a model that already looks right).
-- "speed": how fast that shot PLAYS (AI motion V4). Leave it out for normal shots (they play 1.25x, because Wan's own motion is slow).
-  Use "hurry" (1.6x: running, chasing, rushing), "calm" (1.0x), "slow" (0.6x: one short emotional or impact beat only), or your own
-  ramp as [[seconds into the shot, speed], ...] e.g. [[0, 1.6], [0.8, 1.6], [1.7, 1.0]] (runs in, then slows to a walk).
+- "speed": how fast that shot PLAYS (AI motion V4). Leave it out for normal shots: they play at normal speed (1.0x, approved 26 Nov 2026).
+  Use "hurry" (1.25x: running, chasing, rushing, a fast moment the script asks for), "slow" (0.6x: one short emotional or impact beat
+  only, when the script asks for it), or your own ramp as [[seconds into the shot, speed], ...] e.g. [[0, 1.25], [0.8, 1.25], [1.7, 1.0]]
+  (runs in, then slows to a walk). Normal is the default: never make a shot slow unless the story asks for slow.
   Rules: at most one or two slow shots in a Short, never in the first 2 s (the hook), and write the motionPrompt to match
   (fast shots: "sprints quickly", "rushes past"; slow shots: "slowly", "gently").
 - "keepLight": true only when the light is MEANT to change in that shot (fire flares up, lamp goes out, sunrise); the colour tool then leaves it alone. Shots of one place and time are colour-matched to each other.

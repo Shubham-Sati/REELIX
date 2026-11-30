@@ -1,7 +1,8 @@
-// reelix <video-name> : asks 5 questions (or continues a stopped video of the same name), creates the video folder, runs the whole pipeline.
+// reelix <video-name> : asks 6 questions (or continues a stopped video of the same name), creates the video folder, runs the whole pipeline.
 // Flags skip the questions:  --about "..." --format short|video --length <length> --style explainer|animated --look painted|cartoon|aimotion|toy3d --yes
 //   --captions: draw word captions on the video (off by default; --no-captions says off on purpose). It is not a question.
 //   --no-music: no background music (music is on by default; --music says on on purpose). It is not a question.
+//   --voice classic|chatterbox|qwen: who speaks (config/voices.json; asked as the last question when not given).
 //   --length: a short takes 30, 60, 90 or 120 (seconds, only these); a video takes standard, long or deep (about 2.5, 5, 10 minutes)
 //   or your own length in minutes (--length 7). The questions offer the presets (config/formats.json <format>.lengths).
 import { spawn } from "node:child_process";
@@ -11,6 +12,7 @@ import fs from "node:fs"; import path from "node:path";
 import { J, newVideo, slug, readJson, findVideo, lengthFor } from "./common.mjs";
 const LOOKS = readJson(J("config", "looks.json"));
 const FORMATS = readJson(J("config", "formats.json"));   // each format lists the lengths it offers
+const VOICES = readJson(J("config", "voices.json"));     // voice choices: classic (Kokoro), chatterbox, qwen
 
 const a = process.argv.slice(2); const get = (k) => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : undefined; };
 const SWITCHES = ["--yes", "--new", "--captions", "--no-captions", "--music", "--no-music"];   // flags without a value
@@ -22,7 +24,7 @@ const bail = (v) => { if (p.isCancel(v)) { p.cancel("Cancelled. Nothing was star
 const looksFor = (style, dim) => Object.entries(LOOKS).filter(([k, l]) => !k.startsWith("_") && !l.planned && l.dim === dim && (l.styles || ["explainer", "animated"]).includes(style))
   .sort(([, x], [, y]) => (y.best === style ? 1 : 0) - (x.best === style ? 1 : 0));   // the look made for this style is offered first
 const dimsFor = (style) => Object.entries(LOOKS._dims).filter(([k]) => looksFor(style, k).length);
-let TOTAL = 5;
+let TOTAL = 6;
 const step = (n, text) => p.log.step(`${pc.dim(`Question ${n} of ${TOTAL}`)}  ${pc.bold(text)}`);
 const rec = (l) => `${l} ${pc.green("(recommended)")}`;
 const BACK = "__back"; const back = { value: BACK, label: pc.yellow("← Back to the previous question"), hint: "change your last answer" };
@@ -43,7 +45,9 @@ p.intro(pc.bgCyan(pc.black(` reelix · new video: ${slug(name)} `)));
 p.log.message(pc.dim("Answer a few questions. Use ↑ ↓ and Enter. Choose “← Back” (or type <) to fix an earlier answer. Ctrl-C cancels."));
 const A = { about: get("--about"), format: get("--format"), style: get("--style"), look: get("--look"), length: get("--length"),
   captions: a.includes("--captions") && !a.includes("--no-captions"),   // captions on the video: off unless asked for
-  music: !a.includes("--no-music") };   // background music: on unless switched off
+  music: !a.includes("--no-music"),   // background music: on unless switched off
+  voice: get("--voice") };
+if (A.voice && !VOICES.engines[A.voice]) { p.cancel(`--voice must be ${Object.keys(VOICES.engines).join(", ")}`); process.exit(1); }
 if (A.length && A.format && !lengthFor(A.format, A.length)) {
   const [lo, hi] = FORMATS[A.format]?.targetSec || [];
   p.cancel(`--length for a ${A.format} must be ${Object.keys(FORMATS[A.format]?.lengths || {}).join(", ")}${A.format === "video" ? ` or your own length from ${lo / 60} to ${hi / 60} minutes (for example 7)` : " (seconds)"}`); process.exit(1); }
@@ -64,28 +68,32 @@ const Q = [
     { value: "explainer", label: rec("Explainer / Tutorial"), hint: "narrator teaches with clear diagrams and labels" },
     { value: "animated", label: "Animated / Motion Graphics", hint: "cinematic animated scenes, kinetic text" }, back] })); if (v === BACK) return BACK; A.style = v; },
   async () => {   // only the dimensions this style can use; if it has just one, take it and move on
-    const dims = dimsFor(A.style); TOTAL = dims.length > 1 ? 5 : 4;
+    const dims = dimsFor(A.style); TOTAL = dims.length > 1 ? 6 : 5;
     if (dims.length < 2) { if (A.dim !== dims[0][0]) A.look = undefined; A.dim = dims[0][0]; return; }
     step(4, "2D or 3D?"); const v = bail(await p.select({ message: " ", initialValue: dims.some(([k]) => k === A.dim) ? A.dim : dims[0][0], options: [
       ...dims.map(([k, d], i) => ({ value: k, label: i === 0 ? rec(d.label) : d.label, hint: d.hint })), back] })); if (v === BACK) return BACK;
     if (v !== A.dim) A.look = undefined; A.dim = v; },
-  async () => { const opts = looksFor(A.style, A.dim); step(TOTAL, "Which look?");
+  async () => { const opts = looksFor(A.style, A.dim); step(TOTAL - 1, "Which look?");
     const v = bail(await p.select({ message: " ", initialValue: opts.some(([k]) => k === A.look) ? A.look : opts[0][0], options: [
     ...opts.map(([k, l], i) => ({ value: k, label: i === 0 ? rec(l.label) : l.label, hint: l.hint })), back] })); if (v === BACK) return BACK; A.look = v; },
+  async () => { step(TOTAL, "Which voice?"); p.log.message(pc.dim("Listen to each in FE-Reelix (create dialog, Voice step) or library/voices/samples/."));
+    const v = bail(await p.select({ message: " ", initialValue: A.voice || VOICES.default, options: [
+    ...Object.entries(VOICES.engines).map(([k, e]) => ({ value: k, label: k === VOICES.default ? rec(e.label) : e.label, hint: e.hint })), back] })); if (v === BACK) return BACK; A.voice = v; },
 ];
+if (!A.voice && a.includes("--yes")) A.voice = VOICES.default;   // flag-only commands: the default voice
 if (!A.look && A.about && A.format && A.style && a.includes("--yes")) { A.look = looksFor(A.style, dimsFor(A.style)[0][0])[0][0]; A.dim = LOOKS[A.look].dim; }   // flag-only commands: the first look this style can use
 // ask only from the first unanswered question (e.g. a picked idea already has about/format/style: just ask the look)
-if (A.style) TOTAL = dimsFor(A.style).length > 1 ? 5 : 4;   // flag-only runs: show the right question count
-const first = [A.about, A.format, A.style, A.dim, A.look].findIndex((x) => !x);
+if (A.style) TOTAL = dimsFor(A.style).length > 1 ? 6 : 5;   // flag-only runs: show the right question count
+const first = [A.about, A.format, A.style, A.dim, A.look, A.voice].findIndex((x) => !x);
 if (first >= 0) for (let i = first; i < Q.length;) { i = (await Q[i]()) === BACK ? Math.max(0, i - 1) : i + 1; }
-else { const Ls = [["What should this video be about?", A.about], ["Is this a video or a short?", `${A.format === "short" ? "Short · 9:16 vertical" : "Video · 16:9"} · ${(lengthFor(A.format, A.length) || lengthFor(A.format)).label}`], ["What style?", A.style === "animated" ? "Animated / Motion Graphics" : "Explainer / Tutorial"], ...(TOTAL > 4 ? [["2D or 3D?", LOOKS._dims[A.dim]?.label]] : []), ["Which look?", LOOKS[A.look]?.label || A.look]];
+else { const Ls = [["What should this video be about?", A.about], ["Is this a video or a short?", `${A.format === "short" ? "Short · 9:16 vertical" : "Video · 16:9"} · ${(lengthFor(A.format, A.length) || lengthFor(A.format)).label}`], ["What style?", A.style === "animated" ? "Animated / Motion Graphics" : "Explainer / Tutorial"], ...(TOTAL > 5 ? [["2D or 3D?", LOOKS._dims[A.dim]?.label]] : []), ["Which look?", LOOKS[A.look]?.label || A.look], ["Which voice?", VOICES.engines[A.voice]?.label || A.voice]];
   p.log.message(pc.dim(`Captions on the video: ${A.captions ? "on" : "off"}${A.captions ? "" : " (add --captions to show them)"}`));
   p.log.message(pc.dim(`Background music: ${A.music ? "on (add --no-music to leave it out)" : "off"}`));
   Ls.forEach(([q, v], i) => p.log.step(`${pc.dim(`Question ${i + 1} of ${Ls.length}`)}  ${pc.bold(q)}\n${v}`)); }
 
 const ok = a.includes("--yes") || bail(await p.confirm({ message: "Start making this video?", initialValue: true }));
 if (!ok) { p.cancel("Not started."); process.exit(0); }
-const dir = newVideo(name, A.about, A.format, A.style, A.look, A.length, A.captions, A.music);
+const dir = newVideo(name, A.about, A.format, A.style, A.look, A.length, A.captions, A.music, A.voice);
 p.outro(`Started. You can leave this running. ${pc.dim(dir)}`);
 const run = spawn(process.execPath, [J("cli", "pipeline.mjs"), dir], { stdio: "inherit" });
 run.on("close", (c) => process.exit(c));

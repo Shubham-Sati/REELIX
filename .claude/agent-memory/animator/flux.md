@@ -1,0 +1,7 @@
+# animator: FLUX, redraws and prompts
+
+- Fix job: run tools/facematch.sh on every redraw and look at it before re-rendering; v4's fix redraws came back with a grey beard (s4_2) and a goatee (s3_2) and were rendered anyway.
+- v6 Wan clips drift from their motionPrompt (s4_1 squatted and pushed the pole down, grew a stray second head; s4_2 got confetti and the coat turned olive). Always view the clip's frames at 1 s, mid and end; trim to the good first 1-1.5 s then hold the picture as an "image" shot. Re-make prompts: add "stays standing, no other people, no confetti, colours unchanged".
+- v23 first-humans-australia fix (9.5 min, Wan look, 5.5 -> 6.5): the cheapest P0/P1 fix for a bad Wan clip is engine "image" in timeline.json (7 done at once). Map redraws with FLUX do not obey geography (two tries failed: Atlantic line, India shaped like Africa); use tools/map.py for routes. When retiming, recompute every duration from the next start.
+- v23 first-humans-australia fix (6.5/10): 3 redraw budget went to s1_0 and s4_3 (both still wrong); 4 costume-drift P1s and Lake Mungo stripes stayed open. Spend redraws only where a redo has a real chance; use "image" engine for the rest, and still every retimed shot.
+- v25 hazel-s-first-dive fix (aimotion, 5 -> 6.5): 3 redraws = mica panes OK on try 1; seahorse-tail-on-grass needed a prompt that centres ONE blade ("hangs on it, tail coiled around that blade", try 3). Mica/ears drift lives in the stills from s2_0 on: redraw those too or leave it listed.
