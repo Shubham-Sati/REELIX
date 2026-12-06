@@ -10,7 +10,7 @@
   "castle": 66,
   "farm": 27,
   "food": 220,
-  "furniture": 183,
+  "furniture": 184,
   "ground": 72,
   "house": 91,
   "industry": 14,
@@ -30,7 +30,7 @@
   "train": 52,
   "tram": 1,
   "tree": 78,
-  "truck": 11,
+  "truck": 12,
   "vehicle": 1
  },
  "models": [
@@ -13491,6 +13491,14 @@
    "code": true
   },
   {
+   "id": "props/retro-fridge",
+   "file": "library/props/retro-fridge.tsx",
+   "category": "furniture",
+   "source": "built for REELIX",
+   "h": 1.65,
+   "code": true
+  },
+  {
    "id": "props/shop-front",
    "file": "library/props/shop-front.tsx",
    "category": "building",
@@ -13560,6 +13568,14 @@
    "category": "bus",
    "source": "built for REELIX",
    "h": 3.1,
+   "code": true
+  },
+  {
+   "id": "props/vintage-truck",
+   "file": "library/props/vintage-truck.tsx",
+   "category": "truck",
+   "source": "built for REELIX",
+   "h": 2.0,
    "code": true
   }
  ]

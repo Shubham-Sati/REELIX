@@ -42,5 +42,37 @@
    "text": "So, quick question. Can you hear the difference?"
   }
  ],
- "_samples": "library/voices/samples/<engine>.mp3: the four sampleLines spoken by each engine through tools/voice.py (script: library/voices/samples/sample-script.json)."
+ "_samples": "library/voices/samples/<engine>.mp3: the four sampleLines spoken by each engine through tools/voice.py (script: library/voices/samples/sample-script.json).",
+ "_pace": "P7 (30 Nov 2026, docs/experiments/2026-11-30-voice-pace): every line's speed = base for the format x speedByEmotion[line emotion], kept between min and max. Gaps between lines per format; a line's pauseAfter (seconds, max 0.6) adds a pause, e.g. before a reveal. Chatterbox/Qwen get the speed with ffmpeg atempo (same pitch).",
+ "pace": {
+  "short": {
+   "base": 1.0,
+   "gapSame": 0.15,
+   "gapChange": 0.3
+  },
+  "video": {
+   "base": 1.0,
+   "gapSame": 0.3,
+   "gapChange": 0.45
+  },
+  "min": 0.85,
+  "max": 1.3
+ },
+ "speedByEmotion": {
+  "excited": 1.1,
+  "shock": 1.1,
+  "happy": 1.05,
+  "playful": 1.05,
+  "sarcastic": 1.03,
+  "warm": 1.0,
+  "neutral": 1.0,
+  "curious": 0.96,
+  "question": 0.96,
+  "dramatic": 0.88,
+  "reveal": 0.88,
+  "serious": 0.92,
+  "sad": 0.85,
+  "calm": 0.88,
+  "whisper": 0.88
+ }
 }

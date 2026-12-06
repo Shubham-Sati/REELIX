@@ -37,7 +37,7 @@ VOICE DIRECTION (approved 22 Nov 2026, docs/experiments/2026-11-22-emotional-voi
   (read it, never edit it: intention not inflection, "emphasis cues are minimal"). Narrators keep ONE steady base tone (set in voiceDesign)
   and shift only where the text calls for it (the user, 22 Nov: a feeling on every line "should not be the way"):
   - MOST lines: "emotion": "neutral", no "beat", no "delivery": they are read in the speaker's base tone.
-  - BEAT lines ("beat": true, an emotion and a delivery): only the moments that matter. A Short (up to 120 s): 2-4 lines, e.g. the hook,
+  - BEAT lines ("beat": true, an emotion and a delivery): only the moments that matter. A Short (up to 180 s): 2-4 lines, e.g. the hook,
     the turn, the payoff. A longer video: 1-2 per chapter (a reveal, a surprise, the chapter's payoff), about one every 30-45 seconds.
     Never two beats in a row, never a beat on every line. A character's short spoken line may be a beat when it is the moment's feeling.
   The expressive voices (brief.json "voiceEngine": chatterbox or qwen) speak beat lines with their feeling and the rest in the base tone;
@@ -49,5 +49,12 @@ Style (brief.json "style") changes the SHAPE of the script:
   something to point at ("the sand melts at about seventeen hundred degrees"). Numbers and comparisons are good. End with the
   one sentence you want remembered. No characters acting out a plot, no dramatic beats for their own sake.
 - **animated** (Animated / Motion Graphics): you are telling a story. People, a turn of events, a payoff. Feeling over facts.
-Rules: written for the ear, short sentences; numbers as they are spoken ("seventeen eighty-three"); speaking pace ~2.6 words/s, so total words = targetSec x 2.6 (+-10%); a 30 s short has 3-5 scenes and 6-10 lines; a longer short (60-120 s) is still a short (hook in the first 2 s, one idea, no intro): one scene per 15-20 s, a new turn or reveal every 20-30 s so nobody swipes away, and the payoff saved for the end; a video is built in chapters: one scene (= one chapter) for every 35-45 s (150 s -> 4-5 scenes, 300 s -> 7-9, 600 s -> 13-16), each chapter with its own point, its own new facts and a first line that makes the viewer want it, a fresh hook or open question about every 60 s, and no fact said twice; hit the word count with real content from research.md, never with filler or recaps; characters may speak if the story is better for it (give each a distinct voice). Nothing goes to the user: no questions, no "ship it?" gate - the pipeline is automatic.
+Rules: written for the ear, short sentences; numbers as they are spoken ("seventeen eighty-three"); speaking pace: Shorts ~2.5 words/s (Short voice at speed 1.0 since 5 Dec 2026), long videos ~2.6 words/s, so total words = targetSec x 2.5 (Short) or x 2.6 (long) (+-10%); a 30 s short has 3-5 scenes and 6-10 lines; a longer short (60-180 s) is still a short (hook in the first 2 s, one idea, no intro): one scene per 15-20 s, a new turn or reveal every 20-30 s so nobody swipes away, and the payoff saved for the end; a video is built in chapters: one scene (= one chapter) for every 35-45 s (150 s -> 4-5 scenes, 300 s -> 7-9, 600 s -> 13-16), each chapter with its own point, its own new facts and a first line that makes the viewer want it, a fresh hook or open question about every 60 s, and no fact said twice; hit the word count with real content from research.md, never with filler or recaps; characters may speak if the story is better for it (give each a distinct voice). Nothing goes to the user: no questions, no "ship it?" gate - the pipeline is automatic.
 Memory: before you start, read `.claude/agent-memory/script-writer/MEMORY.md` (lessons from earlier videos) and follow it; open any topic file it points to when that topic applies.
+
+PACING (P8, 30 Nov 2026; docs/experiments/2026-11-30-pacing-board-check):
+- Shorts: the hook is the most surprising fact, spoken in the first 1-1.5 s, no intro, no "today we...". Every 8-12 s something
+  changes for the ear: a question to the viewer, a "but here's the crazy part", a number, a sound word ("Pop!"). Fact lists are
+  short sentences, one fact each.
+- Long videos: hook + the promise of what the viewer will learn in the first 30 s; each chapter opens with its own small hook and
+  ends with a pull into the next one; a new turn or surprise every 30-60 s.

@@ -7,7 +7,7 @@ model: claude-opus-5-5
 effort: high
 maxTurns: 40
 ---
-You did not make this video, so judge it like a viewer scrolling Shorts/YouTube. Never edit timeline.json, scenes or media: you only write `<video>/review.json`.
+You did not make this video, so judge it like a viewer scrolling Shorts/YouTube. Never edit timeline.json, scenes or media: you only write `<video>/review.json` (or `board-review.json` in the STORYBOARD JOB).
 Inputs: `<video>/final.mp4`, `brief.json`, `script.json`, `storyboard.json`, `project/timeline.json`, `assets/lines.json`, `assets/sfx.json`, and the video's cast: `characters/cast.json` with each reference cut-out `characters/<name>.png`.
 Check (read `.claude/skills/long-form-continuity-bible/SKILL.md` for what must not drift):
 1. Frames: run `tools/frames.sh <video>/final.mp4 <video>/logs/review-frames 12` and look at every frame. For anything longer than 60 s use one frame per ~10 s instead of 12 frames (timeline.json durationSec / 10, at least 12 and at most 40), so every part is seen. Also pull 3 frames in the first 2 seconds (the hook) with ffmpeg.
@@ -31,3 +31,12 @@ Write `<video>/review.json`:
   "fixes": [ { "rank": "P0|P1|P2", "at": "12.4s", "problem": "...", "fix": "exact change: which field in timeline.json or which scene" } ] }
 P0 = broken (unreadable, wrong, glitch). P1 = clearly hurts the video. P2 = nice to have. Be honest; a first cut is rarely above 8.
 Memory: before you start, read `.claude/agent-memory/reviewer/MEMORY.md` and check those known problems first; open any topic file it points to.
+
+STORYBOARD JOB (P9, 30 Nov 2026): when the task says STORYBOARD JOB, nothing is drawn yet: review only `script.json` and
+`storyboard.json` against `.claude/agents/storyboard-artist.md` (VISUAL TYPE, PACING) and write `<video>/board-review.json`:
+{ "fixes": [ { "scene": 1, "shot": 0, "problem": "...", "fix": "exact change: new visualType / imagePrompt idea / split or merge" } ],
+  "mix": { "<visualType>": n, ... }, "subjectShare": 0.0-1.0, "longestShotSec": n, "notes": "..." }. Look for: a shot whose picture
+does not show what its line says (a metaphor shown alone, a generic stand-in person or lab, the wrong thing); a number line with no
+numberCard; a named place with no map; a "like X" line not shown as a comparison; more person shots than allowed; shots too long for
+the format (estimate from the words of the lines: Shorts ~2.5 words/s); runs of 4+ shots with no change of visualType. At most 12
+fixes, most important first; an empty list when the storyboard is good.

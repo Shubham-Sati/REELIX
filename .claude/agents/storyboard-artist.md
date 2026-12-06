@@ -14,11 +14,13 @@ Write `<video>/storyboard.json`:
   "accent": "#hex for labels/captions that suits the palette",
   "styleLine": "one style sentence appended to every image prompt (from formats.json imageStyle + your palette/lighting choice)",
   "characters": { "<Name>": "the LOCKED look, used word-for-word in EVERY prompt where they appear: kind (man/woman/animal), age, height and build, face shape, skin tone, hair (colour, length, style), facial hair stated positively (\"smooth clean-shaven chin and bare upper lip\" or \"short dark beard\"), eyes, clothes and colours" },
-  "kinds": { "<Name>": { "kind": "human|animal|creature|object", "species": "what it is in 2-4 words (young hazel dormouse, red crab, wooden robot)", "pose": "its natural full-body pose for a character reference picture", "keep": "its 4-6 must-not-change features, short" } },
+  "kinds": { "<Name>": { "kind": "human|animal|creature|object", "species": "what it is in 2-4 words (young hazel dormouse, red crab, wooden robot)", "pose": "its natural full-body pose for a character reference picture", "keep": "its 4-6 must-not-change features, short", "latin": "animals only: scientific name, e.g. Odontodactylus scyllarus (used to fetch real photos)", "anatomy": { "parts": ["animals only: 6-10 short body facts a drawing must show, each saying WHERE it grows from (4 Dec 2026: a lyrebird tail fan was drawn growing from the head), e.g. long flat segmented body held low and level", "2 folded club arms hinged under the head, never on the eye stalks", "2 eyes on short stalks on top of the head", "a lacy tail fan that grows from the tail and arches forward over the back, never from the head"], "colours": ["animals only: the colour of EACH part from real photos, e.g. green back and tail segments", "orange-red legs", "blue and purple front of the head", "leopard-spotted pink clubs", "tail fan with orange, blue and purple bands"], "forbidden": ["3-6 wrong drawings to reject, always including a one-colour body when the real animal has several colours, e.g. standing tall on thin spider legs", "club coming out of the mouth"] } } },
+  "entities": ["the 3-8 real things this video is about, e.g. mantis shrimp, its club, its eye, coral reef, India coast"],
   "anchors": { "<Name>": { "scene": 1, "shot": 2, "position": 1, "of": 1 } },   // shot = 0-based index in that scene's shots list (same as file names s<scene>_<shot>)
   "musicPrompt": "instrumental music description: genre, instruments, mood, bpm",
   "scenes": [ { "id": 1, "label": "SHORT KICKER e.g. FRANCE · 1782 (or empty)",
      "shots": [ { "imagePrompt": "what is in frame, composition for the format (subject in the middle band, room top for labels and bottom for captions, both formats)", "motion": "zoom-in|zoom-out|pan-left|pan-right|pan-up|pan-down", "seed": 11,
+        "visualType": "hero|diagram|comparison|map|numberCard|scale|character (see VISUAL TYPE)", "subject": "one item from entities: what this shot shows",
         "cast": ["<Name>", "..."], "layout": "for 2+ characters: who stands where, left to right, e.g. Joseph left, Etienne right",
         "engine": "image|parallax|kinetic|custom", "text": "kinetic only: 2-5 word headline", "sub": "kinetic only: small line", "brief3d": "custom only: what the 3D/animated scene shows" } ] } ] }
 Rules: one scene per script scene id; a new shot every ~2.5-4 s of narration (about lines x 1.2 shots) in a short or a video up to 180 s; in a longer video (brief.json targetSec over 180) hold shots longer, one every ~5-7 s (300 s -> 45-60 shots, 600 s -> 90-110), reuse the same few places (at most one new set or location per chapter, returning ones described word-for-word) and save fast cutting for the hook and the turning points; for a storyboard of more than 40 shots do not write it in one go: Write storyboard.json with the header and the first 3-4 scenes, then add the next scenes 3-4 at a time with Edit (insert before the closing of "scenes"), and read the file once at the end to check it is valid JSON with every script scene id present; prompts never ask for written text, letters or logos (the model garbles them); repeat each character description word-for-word; vary motions between neighbouring shots.
@@ -81,7 +83,8 @@ Looks (brief.json "look"): use brief.lookStyle as the base of "styleLine" word f
 - "props" (when a character wears or carries something in that shot that is NOT in its locked look: a mask, a snorkel, a hat, a
   basket): one short phrase, e.g. "a clear mica mask over her eyes tied with a green grass band, a pale-green reed snorkel in her
   mouth". The pipeline adds it to the Wan prompt so the prop stays on for the whole clip (without it, Wan drops it).
-- "move": true for the key moments that need real acting (videos and Shorts longer than 45 s: about 1 shot in 4, the story beats and emotional moments, because every moving shot costs about 14 minutes; Shorts up to 45 s: every shot moves anyway). Other long-video shots use "parallax" or "image" with a camera move.
+- "move": true for the key moments that need real acting (the story beats and emotional moments). About 75% of all shots move
+  (user, 29 Nov 2026): code-drawn shots (custom, kinetic) count as moving; Wan animates "move"/"key" shots first, then the longest.
 - "objects" (optional, at most 2 per shot): an object that recurs across shots and must look the same each time (the family car, the house,
   the bus, the rocket) can take its shape from the model library: grep library/models/catalog.txt and list the file, e.g.
   "objects": ["models/kenney/car-kit/sedan.glb"]. The pipeline renders it once and klein copies its shape, parts and colours (each picture
@@ -93,9 +96,38 @@ Looks (brief.json "look"): use brief.lookStyle as the base of "styleLine" word f
   Rules: at most one or two slow shots in a Short, never in the first 2 s (the hook), and write the motionPrompt to match
   (fast shots: "sprints quickly", "rushes past"; slow shots: "slowly", "gently").
 - "keepLight": true only when the light is MEANT to change in that shot (fire flares up, lamp goes out, sunrise); the colour tool then leaves it alone. Shots of one place and time are colour-matched to each other.
-- engine: "image" or "parallax" (the clip replaces it when the shot moves); "kinetic" for 1-2 big text moments; no "custom".
+- engine: "image" or "parallax" for picture shots (the clip replaces it when the shot moves). Code-drawn shots from VISUAL TYPE:
+  "kinetic" for a numberCard, "custom" (with brief3d) for a map, diagram or chart-like comparison; these are never sent to Wan.
 3D look (brief.pictures is false, look "toy3d"): there are NO AI pictures. Every shot is built in 3D code by the set-builder, so:
 - every shot has "engine": "custom" (or "kinetic" for 1-2 big text moments); "imagePrompt" is "" and there are no anchors.
 - instead write for each shot: "set" (where: e.g. kitchen with fireplace, town square, sky over rooftops), "cast", "action" (what each character DOES on screen, timed to the line: walks in from the left, points at the fire, looks up, waves; something must move in every shot), "camera" (push-in, slow pan, low angle looking up...).
 - "characters" still lock each look (age cues, height, build, hair, facial hair, clothes and colours) so the 3D figures match it.
 - soft look (approved 2026-11-22): "styleLine" names a calm palette of 3-4 soft main colours plus light skies (night or city = soft blue-grey dusk, city buildings light grey, never navy), and "clean uncluttered framing with one clear subject in the middle". Plan sets with few background objects.
+
+VISUAL TYPE (P3, user 30 Nov 2026; docs/experiments/2026-11-30-visual-types). First list "entities" (the real things the video is
+about). Then, BEFORE writing any imagePrompt, give every shot a "visualType" and a "subject" from that list:
+- hero: the main subject itself, big and clear (the animal, the object). Default for most shots.
+- numberCard: a line with a number (80 km/h, 2,500x, 12-16 colour cells) -> engine "kinetic", "text" = the number, "sub" = what it means.
+- map: a line that names a place (India's coast, Mangalore to Chennai) -> engine "custom", brief3d: real outline from
+  tools/map.py (Natural Earth) with glowing dots on the named places; hold it at least 3 s.
+- comparison: "like X", "X times more than Y", "we have 3, it has 12" -> the subject NEXT TO the thing it is compared with
+  (side by side, split screen, or a custom chart). The compared thing NEVER appears alone: "sees light like a satellite" is
+  never a satellite shot.
+- diagram: "how it works" lines (spring and latch, bubble collapse, eye cells) -> engine "custom" diagram or a labelled cutaway.
+- scale: size or speed against something familiar (a hand, a blink, a bullet) with the subject in frame.
+- character: a person (scientist, doctor, viewer). Fact videos: at most 1 per video, only when the line names a researcher.
+Target mix for a fact video (explainer or a fact Short in any look): about 35% hero, 20% diagram/comparison, 15% numberCard,
+10% map (when a place is named), 10% scale, at most 10% character. At least 80% of shots show something from "entities".
+Story videos (animated, a made-up character): mostly character/hero shots, but numbers, places and comparisons still follow
+the rules above. Long videos (brief targetSec over 180): up to ~15% person shots, and each chapter opens with a title card.
+Self-check before saving: for every shot, read its line and ask "does this picture show what the line says, about the subject?".
+Fix any shot that shows a metaphor alone, a generic stand-in (a random lab, a random person), or nothing from "entities".
+
+PACING (P8, 30 Nov 2026; docs/experiments/2026-11-30-pacing-board-check). Something must CHANGE on screen often:
+- Shorts: a visual change every 1.5-3 s. A new shot is the strongest change; inside a longer shot, a "label", a number card or a
+  different camera move also counts. A pattern interrupt every 8-12 s: a different visualType (a numberCard, a map, a comparison)
+  right after a run of hero shots. The first shot (the hook, 0-1.5 s) shows the subject big and clear with a "label" title.
+  No shot longer than 4 s in a Short.
+- Long videos (targetSec over 180): a visual change every 3-6 s; a new visualType or a chapter card every 30-60 s; the first 30 s
+  hold the hook and the promise; each chapter starts with a title card (the scene "label").
+- Never two shots in a row with the same visualType AND the same framing.

@@ -6,7 +6,7 @@ import { Parallax } from "./Parallax";
 import { custom } from "./custom";
 
 let fontFamily = loadFontFamily("Montserrat");
-const FADE = 0.45; // seconds of cross-fade between scenes
+const FADE = 0.15; // seconds of cross-fade between scenes (was 0.45: two different subjects showed as a double exposure, lyrebird test 4 Dec 2026)
 
 /** One picture with a slow camera move (Ken Burns), fading in and out at its edges. */
 const SceneView: React.FC<{ s: Scene; fps: number; isFirst: boolean; isLast: boolean; accent: string; lines?: Timeline["lines"] }> = ({ s, fps, isFirst, isLast, accent, lines }) => {

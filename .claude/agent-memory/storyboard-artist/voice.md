@@ -1,0 +1,7 @@
+# storyboard-artist: voice
+
+- Order shots by when their key word is spoken: in video 2 the laundry and Joseph shots were in script order but each ~2.5 s off the voice.
+- v10 meteorite-lego (3D lego): kinetic cards draw no 3D set, so never use "kinetic" for a story beat with a cast member (the landlady tug in the hook, the $500 trade). Use "custom" with the people and put the words in a label. Card words must match the voice at that moment (a "1 PERSON. EVER." card played while "landlady" was spoken); save it for the line that says it. Every cast member in the cast list needs a shot, and the final beat should show the person named.
+- v29 your-eyes-can-t-see-this-punch (aimotion shrimp): a joke/payoff shot with a costume or object-in-hand ("shrimp in a satellite costume", shrimp in a tank) must be engine "image" from the start: Wan turned both into other animals. Scene 3 ran one shot ahead of the voice: put each shot's start on its spoken word, and make "cracked/hit" shots show the result (shell in pieces), not the intact object.
+- punch v4 test (re-using v3's board): v3 had cue words missing from the script ("thousandth", "A"), so those shots could not land on the voice. Check every "cue" is a word in its scene's lines; put "the bottom third plain empty" in the styleLine so captions stay clear.
+- punch v3 test (aimotion shrimp): scene 3 and 6 timing was still off the voice after storyboard (retimed in fix); diagrams (S2_5 spring and latch) need big simple parts and a label-free read, and subjects must stay out of the bottom caption band (s2_6, s3_3).

@@ -590,6 +590,7 @@ furniture| models/kenney/furniture-kit/wallWindowSlide.glb           | h=2.469 |
 furniture| models/kenney/furniture-kit/washer.glb                    | h=0.9   | l=0.747
 furniture| models/kenney/furniture-kit/washerDryerStacked.glb        | h=1.8   | l=0.747
 furniture| library/props/airliner-seat.tsx                           | h=1.25  | l= | code
+furniture| library/props/retro-fridge.tsx                            | h=1.65  | l= | code
 furniture| library/props/tin-trunk.tsx                               | h=0.48  | l= | code
 ground   | models/kenney/castle-kit/ground.glb                       | h=0.01  | l=3.053
 ground   | models/kenney/castle-kit/ground-hills.glb                 | h=0.88  | l=3.053
@@ -1594,4 +1595,5 @@ truck    | models/kenney/car-kit/tractor-shovel.glb                  | h=1.977 |
 truck    | models/kenney/car-kit/truck.glb                           | h=1.7   | l=3.858
 truck    | models/kenney/car-kit/truck-flat.glb                      | h=1.7   | l=3.59
 truck    | library/props/farm-truck.tsx                              | h=2.4   | l= | code
+truck    | library/props/vintage-truck.tsx                           | h=2.0   | l= | code
 vehicle  | library/props/propliner.tsx                               | h=1.9   | l= | code

@@ -3,7 +3,7 @@
 //   --captions: draw word captions on the video (off by default; --no-captions says off on purpose). It is not a question.
 //   --no-music: no background music (music is on by default; --music says on on purpose). It is not a question.
 //   --voice classic|chatterbox|qwen: who speaks (config/voices.json; asked as the last question when not given).
-//   --length: a short takes 30, 60, 90 or 120 (seconds, only these); a video takes standard, long or deep (about 2.5, 5, 10 minutes)
+//   --length: a short takes 30, 60, 90, 120, 150 or 180 (seconds, only these); a video takes standard, long or deep (about 2.5, 5, 10 minutes)
 //   or your own length in minutes (--length 7). The questions offer the presets (config/formats.json <format>.lengths).
 import { spawn } from "node:child_process";
 import * as p from "@clack/prompts";

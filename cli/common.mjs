@@ -25,14 +25,14 @@ export function findVideo(name) {
   return hit ? path.join(V, hit) : null;
 }
 /** How long a short or a video should be. `input` is a preset name from config/formats.json <format>.lengths
- *  (short: 30 | 60 | 90 | 120 seconds; video: standard | long | deep), or for a VIDEO the user's own length: minutes ("7", "7.5m")
+ *  (short: 30 | 60 | 90 | 120 | 150 | 180 seconds; video: standard | long | deep), or for a VIDEO the user's own length: minutes ("7", "7.5m")
  *  or seconds ("420", "420s"). A bare number is minutes when it is small enough to be minutes, else seconds (a video is 1.5-12 min
  *  = 90-720 s, so the two never overlap). A short takes presets only. No input = the first preset.
  *  Returns { key, sec, label }, or null when it is not understood, not a preset (short) or outside <format>.targetSec. */
 export function lengthFor(format, input) {
   const f = readJson(J("config", "formats.json"))?.[format] || {};
   const presets = f.lengths || {};
-  const [min, max] = f.targetSec || (format === "short" ? [20, 120] : [90, 600]);
+  const [min, max] = f.targetSec || (format === "short" ? [20, 180] : [90, 600]);
   const of = (key) => ({ key, sec: presets[key].sec, label: presets[key].label });
   const text = String(input ?? "").trim().toLowerCase();
   const first = Object.keys(presets)[0];

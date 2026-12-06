@@ -9,3 +9,4 @@
 - Density that worked: 10 effects in a 25 s short and 12 in a 29 s short (3 whoosh, 2 hit, riser, heartbeat, fire/wind/wind/crowd ambience) stayed under the voice, not cluttered. The riser fits the line before the final scene's cut.
 - Long 5-min video (v: village-to-city): 56 effects, mostly whoosh-soft 0.35 at every line-group cut (0.25 s early), whoosh 0.4 on scene cuts, riser before the big scene turn, crowd/wind/fire/engine ambiences; skipped whoosh where riser/jingle already sat within 0.2 s.
 - 9.4-min video (first-humans-australia): 83 effects, same recipe as v: village-to-city: whoosh-soft per line-group cut, whoosh per scene cut, risers before 1300-people reveal; short kinetic hit placed after the stressed number, not on it.
+- 2.5-min deer video: 19 effects (9 whoosh on scene cuts, riser into the payoff line, hit after the answer word, wind/crowd ambience). When a recorded accent sits on a cut, the whoosh slides later; check the 0.2 s gap.

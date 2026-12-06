@@ -15,7 +15,11 @@ VC = json.load(open(os.path.join(ROOT, "config", "voices.json")))
 ENGINE = B.get("voiceEngine") or VC.get("default", "classic")
 if ENGINE not in VC["engines"]: ENGINE = "classic"
 V = CFG["voice"]; X = V.get("expressive", {}); out_dir = os.path.join(vd, "assets", "voice"); os.makedirs(out_dir, exist_ok=True)
-SPEED = {"warm": 0.95, "dramatic": 0.88, "excited": 1.08, "curious": 0.97, "calm": 0.93, "neutral": 1.0, "sad": 0.92, "happy": 1.04, "playful": 1.05, "whisper": 0.92}
+# P7 pace (30 Nov 2026, config/voices.json "pace" + "speedByEmotion"): every line's speed follows its emotion (not only beat lines),
+# times a base per format (Shorts faster), kept between min and max; gaps per format; "pauseAfter" on a line adds a pause.
+PC = VC.get("pace", {}); FMT = PC.get("short" if B.get("format", "short") == "short" else "video", {"base": 1.0, "gapSame": 0.35, "gapChange": 0.55})
+SPEED = VC.get("speedByEmotion", {"neutral": 1.0})
+def speed_for(emotion): return round(min(PC.get("max", 1.3), max(PC.get("min", 0.85), FMT.get("base", 1.0) * SPEED.get(emotion, SPEED.get("neutral", 1.0)))), 3)
 EXAG = {"neutral": 0.4, "calm": 0.35, "whisper": 0.3, "warm": 0.5, "curious": 0.55, "sad": 0.5, "sarcastic": 0.6, "happy": 0.65, "playful": 0.75, "dramatic": 0.8, "excited": 0.85}
 ROLE_DESIGN = {   # qwen: a voice for each role when script.json has no voiceDesign for that speaker (synthetic voices only)
     "narrator-male": "A warm, clear male storyteller in his thirties, neutral accent, friendly and confident.",
@@ -67,6 +71,7 @@ for i, ln in enumerate(S["lines"]):
     text = re.sub(r"\[[^\]]*\]", "", ln["text"]).strip()
     beat = i in BEATS
     emo = ln.get("emotion", "neutral") if beat else "neutral"; deliv = ln.get("delivery", "") if beat else ""; used = ENGINE
+    spd = speed_for(ln.get("emotion", "neutral"))   # speed from the line's own emotion, even when it is not a beat
     try:
         if ENGINE == "chatterbox":   # it can stop at a colon or semicolon (22 Nov test dropped half a line): read them as commas
             tmp, raw = tts(["--model", X["chatterbox"], "--text", re.sub(r"\s*[:;]\s*", ", ", text), "--ref_audio", ref_for(voice), "--ref_text", REF_LINE, "--exaggeration", str(EXAG.get(emo, 0.5))])
@@ -78,18 +83,19 @@ for i, ln in enumerate(S["lines"]):
             raise LookupError("classic")
     except (Exception, SystemExit) as e:   # common.run raises SystemExit on a failed command; a missing output wav is an IndexError
         if ENGINE != "classic": print(f"line {i+1}: {ENGINE} failed ({e}); using classic for this line", flush=True); fell += 1
-        used = "classic"; tmp, raw = kokoro(text, voice, SPEED.get(emo, 1.0))
+        used = "classic"; tmp, raw = kokoro(text, voice, spd)
     wav = os.path.join(out_dir, f"line{i+1:02d}.wav")
     run(["ffmpeg", "-y", "-v", "error", "-i", raw, "-af",
-         "silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse," + POLISH,
+         "silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,"
+         + (f"atempo={spd}," if used != "classic" and spd != 1.0 else "") + POLISH,
          "-ar", "48000", "-ac", "1", wav])
     shutil.rmtree(tmp)
     d = dur(wav)
     nxt = S["lines"][i + 1] if i + 1 < len(S["lines"]) else None
-    gap = 0.0 if nxt is None else (0.55 if nxt["speaker"] != ln["speaker"] else 0.35)
-    meta.append({"i": i, "speaker": ln["speaker"], "voice": voice, "engine": used, "emotion": emo, "beat": beat, "text": text, "start": round(t, 3), "end": round(t + d, 3), "scene": ln.get("scene")})
+    gap = 0.0 if nxt is None else (FMT.get("gapChange", 0.55) if nxt["speaker"] != ln["speaker"] else FMT.get("gapSame", 0.35)) + min(0.6, float(ln.get("pauseAfter") or 0))
+    meta.append({"i": i, "speaker": ln["speaker"], "voice": voice, "engine": used, "emotion": emo, "speed": spd, "beat": beat, "text": text, "start": round(t, 3), "end": round(t + d, 3), "scene": ln.get("scene")})
     files.append((wav, gap)); t += d + gap
-    print(f"line {i+1}/{len(S['lines'])} {used} {voice} {emo}{' (beat)' if beat else ''} {d:.1f}s", flush=True)
+    print(f"line {i+1}/{len(S['lines'])} {used} {voice} {emo}{' (beat)' if beat else ''} x{spd} {d:.1f}s", flush=True)
 lead = 0.3   # breath before the first word
 lst = os.path.join(out_dir, "concat.txt")
 sil = os.path.join(out_dir, "sil.wav")

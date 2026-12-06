@@ -114,7 +114,10 @@ const shotFile = (s) => V("assets", "images", `s${s.scene}_${s.k}.png`);
 const sb = () => readJson(V("storyboard.json"));
 const prompt = (s) => {
   // each character in the shot gets its LOCKED look, word for word (cast list; older storyboards: name found in the prompt)
-  const S = sb(); const chars = Object.entries(S.characters || {}).filter(([n]) => (s.cast ? s.cast.includes(n) : s.imagePrompt.includes(n))).map(([n, d]) => `${n}: ${d}`).join("; ");
+  // a character with uploaded photos (5 Dec 2026, lyrebird test: the Builder shots kept the storyboard's orange vest): its look
+  // comes from its hero picture only, so no storyboard colour or clothes words are added for it.
+  const S = sb(); const chars = Object.entries(S.characters || {}).filter(([n]) => (s.cast ? s.cast.includes(n) : s.imagePrompt.includes(n)))
+    .map(([n, d]) => (WAN() && uploaded(n) && fs.existsSync(heroFile(n)) ? `${n}: exactly as in their reference image (same colours, markings, face and clothes)` : `${n}: ${d}`)).join("; ");
   return `${s.imagePrompt}${chars ? `. ${chars}` : ""}. ${S.styleLine}`;
 };
 
@@ -135,6 +138,60 @@ function anchorShots() {
 }
 /** AI motion V3/V4: each character's hero picture (drawn first) is the reference for every shot they are in. */
 const heroFile = (who) => V("characters", `${slug(who)}-hero.png`);
+/** P1 (todos/2_pipeline_upgrade.md, 30 Nov 2026): real open-licence photos of an animal (tools/ref_photo.py, iNaturalist) in
+ *  characters/<name>-photo-N.jpg. The hero is drawn FROM the photo, so the body is the real animal's and klein only changes the look. */
+const photoFiles = (who) => [1, 2, 3, 4, 5, 6].map((n) => V("characters", `${slug(who)}-photo-${n}.jpg`)).filter((f) => fs.existsSync(f));
+async function animalPhotos(who) {
+  const k = kindOf(who); if (!k || k.kind === "object") return [];
+  const pick = V("characters", `${slug(who)}-photo-pick.json`);
+  if (!fs.existsSync(pick)) {
+    // 6 candidates, then a Claude photo check keeps only clear photos of this animal, best first (30 Nov 2026: iNaturalist's
+    // most-voted goldfish photo was a heron eating a fish). The kept ones become <name>-photo-1..3.jpg, the rest are deleted.
+    if (!fs.existsSync(V("characters", `${slug(who)}-photo.json`)))
+      await sh(PY, [T("ref_photo.py"), k.latin || k.species || who, V("characters"), slug(who), "6"], "3-heroes.log").catch(() => {});
+    for (const source of ["first", "commons"]) {
+    if (source === "commons") {   // nothing usable from iNaturalist (wild goldfish photos were all dead or caught): try Wikimedia Commons
+      if (photoFiles(who).length || readJson(V("characters", `${slug(who)}-photo.json`))?.source === "Wikimedia Commons") break;
+      fs.rmSync(pick, { force: true });
+      await sh(PY, [T("ref_photo.py"), k.species || who, V("characters"), slug(who), "6", "--commons"], "3-heroes.log").catch(() => {});
+    }
+    const cands = [1, 2, 3, 4, 5, 6].map((n) => `${slug(who)}-photo-${n}.jpg`).filter((f) => fs.existsSync(V("characters", f)));
+    if (cands.length) {
+      await agent("visual-artist", `Video folder: ${rel(VD)}. PHOTO JOB for ${who} (${k.species || ""}): photos ${cands.join(", ")} in characters/. Write characters/${slug(who)}-photo-pick.json.`, "3-heroes.log").catch(() => {});
+      const keep = (readJson(pick)?.keep || []).filter((f) => cands.includes(f)).slice(0, 3);
+      const tmp = keep.map((f, i) => { const t = V("characters", `_keep${i}.jpg`); fs.renameSync(V("characters", f), t); return t; });
+      for (const f of cands) fs.rmSync(V("characters", f), { force: true });
+      tmp.forEach((t, i) => fs.renameSync(t, V("characters", `${slug(who)}-photo-${i + 1}.jpg`)));
+      if (!fs.existsSync(pick)) fs.writeFileSync(pick, JSON.stringify({ keep: [], note: "photo check did not run" }));
+    }
+    }
+  }
+  return photoFiles(who);
+}
+/** Photos the user uploaded for this character (photos step): these always win over the storyboard's words. */
+const uploaded = (who) => readJson(V("characters", `${slug(who)}-photo.json`))?.source === "uploaded by the user" && photoFiles(who).length > 0;
+/** One hero picture. Animals with a photo: klein edit mode with the photo as reference (body from the photo, Pixar look).
+ *  photoOnly (4 Dec 2026, lyrebird test): the user uploaded photos, or the same hero failed twice: the prompt drops every colour,
+ *  face and clothes word from the storyboard (klein followed those words over the photo: orange "robin" lyrebirds, a different
+ *  builder) and says "exactly as in the reference photo"; only the pose, the body rules and where each part sits stay. */
+async function drawHero(who, desc, seed, photo, fix = "", photoOnly = false) {
+  const k = kindOf(who), out = heroFile(who);
+  const body = !k ? "Full body, standing straight facing the camera, arms relaxed at the sides, exactly two hands, friendly natural expression."
+    : k.kind === "object" ? `The whole ${k.species || "object"}, ${k.pose || "resting naturally"}. Its real shape, parts and materials, not a person: no human body, arms or hands it does not really have.`
+    : `Full body, ${k.pose || `the natural pose of a real ${k.species || "animal"}`}. A real animal body and posture, not a person: no human arms, hands, legs or clothes, not standing upright like a person. Friendly natural expression.`;
+  const only = photo && photoOnly;
+  const parts = k?.anatomy?.parts?.length ? ` Its body, each part in its real place: ${k.anatomy.parts.join("; ")}.` : "";
+  fs.rmSync(out, { force: true });
+  // From a photo (tested 30 Nov, docs/experiments/2026-11-30-real-photo-animals; the user picked this one): the photo as klein
+  // reference, the tall 768x1024 character picture, the anatomy parts and the colour of EACH part (without the part colours the
+  // shrimp came out mostly green). A person with an uploaded photo: the same face, hair and clothes, only the style changes.
+  const lead = photo && !k ? "Re-draw the exact person in the reference photo as a Pixar-style 3D character: the same face shape, hair, skin tone, age and clothes. Only the style changes: smooth stylised 3D surfaces, friendly expression. "
+    : photo ? `Re-draw the exact animal in the reference photo as a cute Pixar-style 3D character: ${k.species || who}. Keep its real body from the photo: the same body shape and proportions, the same number and shape of legs and other parts, the same colour pattern. Only the style changes: smooth stylised 3D surfaces, slightly bigger friendly eyes. ` : "";
+  const colours = !only && k?.anatomy?.colours?.length ? ` The colour of each part, as on the real animal: ${k.anatomy.colours.join(", ")}.${k.anatomy.colours.length > 2 ? " Many colours, not one main colour." : ""}` : "";
+  const what = only ? `${who}${k ? `, a ${k.species || "animal"}` : ""}. Colours, markings${k ? "" : ", face, skin, hair, beard and clothes"} exactly as in the reference photo, even where anything else differs.` : `${who}: ${desc}.`;
+  await sh(PY, [T("image.py"), `3D animated feature film character, Pixar style, high detail CG render. ${lead}${what}${only && !k ? "" : parts}${colours} ${body}${fix ? ` ${fix}` : ""} Exactly one character and nothing else: no second animal or person, no scenery, no props. Plain light grey studio background, soft even studio light, sharp focus, clean character design reference.`,
+    out, "768", "1024", String(seed), "klein", ...(photo ? [photo] : [])], "3-heroes.log");
+}
 /** AI motion: a model-library object named in a shot's "objects" (storyboard) is rendered once and given to klein as a reference too,
     so the same car or house keeps its shape in every shot (docs/experiments/2026-11-21-kit-ai-references). */
 const objFile = (file) => V("characters", `obj-${slug(path.basename(file).replace(/\.[a-z]+$/, ""))}.png`);
@@ -147,19 +204,60 @@ const sameLine = (s) => {
   const a = "same animal species, body shape and natural animal posture, same fur, skin or shell colours and markings";
   return !animals.length ? "same faces, hair, clothes and colours" : !people ? a : `people keep the same faces, hair, clothes and colours; animals keep the ${a}`;
 };
-const refPrompt = (s) => (heroRefs(s).length ? `The same characters${objRefs(s).length ? " and objects" : ""} as the reference images: ${sameLine(s)}${objRefs(s).length ? "; objects keep their exact shape, parts and colours" : ""}. ${prompt(s)}` : prompt(s));
+const refPrompt = (s) => {
+  if (!heroRefs(s).length) return prompt(s);
+  // characters with uploaded photos (4 Dec 2026): the reference picture wins over any colour or clothes word in the prompt below
+  const up = (s.cast || []).filter((n) => fs.existsSync(heroFile(n)) && uploaded(n));
+  const win = up.length ? ` ${up.join(" and ")} must look exactly like ${up.length > 1 ? "their" : "its"} reference image (colours, markings, face, clothes), even where the text below says otherwise.` : "";
+  return `The same characters${objRefs(s).length ? " and objects" : ""} as the reference images: ${sameLine(s)}${objRefs(s).length ? "; objects keep their exact shape, parts and colours" : ""}.${win} ${prompt(s)}`;
+};
 const imageArgs = (s, seed) => [T("image.py"), refPrompt(s), shotFile(s), String(B.imageW), String(B.imageH), String(seed), B.imageModel || "schnell", heroRefs(s).join(",")];
 const drawShot = (s, i) => (fs.existsSync(shotFile(s)) ? Promise.resolve() : sh(PY, imageArgs(s, s.seed ?? 7 + i), "3-images.log"));
+/** At most MAX_REDRAWS redraws per picture across every check (anchor check, picture check rounds, fix step);
+ *  counted in assets/redraws.json (user, 30 Nov 2026: "only 2 tries, not more"). A picture at the limit is left as it is. */
+const MAX_REDRAWS = 2;
+/** A redo item as { scene, shot } numbers. Agents sometimes write "shot": "s2_3" or leave one out (4 Dec 2026: a count was saved
+ *  as "sundefined_undefined"); those are parsed, or dropped and logged, before anything is counted or drawn. */
+function normRedo(r, log) {
+  const m = /^s?(\d+)_(\d+)$/.exec(String(r?.name ?? r?.shot ?? ""));
+  const num = (v) => (v == null || v === "" ? NaN : +v), scene = m ? +m[1] : num(r?.scene), shot = m ? +m[2] : num(r?.shot);
+  if (Number.isInteger(scene) && Number.isInteger(shot)) return { ...r, scene, shot };
+  if (log) fs.appendFileSync(path.join(LOG, log), `\n### skipped a redo item without scene/shot: ${JSON.stringify(r).slice(0, 200)}\n`);
+  return null;
+}
+const underCap = (r) => (readJson(V("assets", "redraws.json"), {})?.[`s${r.scene}_${r.shot}`] || 0) < MAX_REDRAWS;
 async function redraw(list, it, log) {
-  const S = sb();
+  const S = sb(), cf = V("assets", "redraws.json"), count = readJson(cf, {}) || {};
+  list = list.map((r) => normRedo(r, log)).filter(Boolean).filter((r) => (count[`s${r.scene}_${r.shot}`] || 0) < MAX_REDRAWS);
   for (const [i, r] of list.entries()) {
+    count[`s${r.scene}_${r.shot}`] = (count[`s${r.scene}_${r.shot}`] || 0) + 1; fs.writeFileSync(cf, JSON.stringify(count, null, 1));
     it.detail = `redrawing ${i + 1} of ${list.length}: ${r.reason || ""}`.slice(0, 70);
     const shot = S.scenes.find((x) => x.id === r.scene)?.shots[r.shot]; if (!shot) continue;
+    // best of 3 (1 Dec 2026): keep the replaced picture as <shot>-try<N>.png with its fault count; pickBestShots() puts the best one back
+    const name = `s${r.scene}_${r.shot}`, f = shotFile({ scene: r.scene, k: r.shot }), tf = V("assets", "shot-tries.json"), tries = readJson(tf, {}) || {};
+    if (fs.existsSync(f)) { tries[name] = tries[name] || []; const n = tries[name].length + 1;
+      fs.copyFileSync(f, f.replace(".png", `-try${n}.png`)); tries[name].push({ try: n, faults: r.faults ?? 1, imagePrompt: shot.imagePrompt, seed: shot.seed }); fs.writeFileSync(tf, JSON.stringify(tries, null, 1)); }
     shot.imagePrompt = r.imagePrompt || shot.imagePrompt; shot.seed = r.seed ?? (shot.seed || 7) + 100;
     fs.writeFileSync(V("storyboard.json"), JSON.stringify(S, null, 1));
-    fs.rmSync(shotFile({ scene: r.scene, k: r.shot }).replace(".png", "_fg.png"), { force: true });   // its 2.5D layer is redone too
+    fs.rmSync(f.replace(".png", "_fg.png"), { force: true });   // its 2.5D layer is redone too
     await sh(PY, imageArgs({ scene: r.scene, k: r.shot, ...shot }, shot.seed), log);
   }
+}
+/** Best of 3 (user, 1 Dec 2026): after the last picture check every redrawn shot gets its try with the fewest faults back
+ *  (the current picture counts 0 faults when the last review that saw it did not send it back; ties keep the later try). */
+function pickBestShots(lastReview) {
+  const tf = V("assets", "shot-tries.json"), tries = readJson(tf, {}) || {}, S = sb(), left = new Map((lastReview?.redo || []).map((r) => [`s${r.scene}_${r.shot}`, r.faults ?? 1]));
+  for (const [name, ts] of Object.entries(tries)) {
+    const [, sc, k] = name.match(/^s(\d+)_(\d+)$/) || []; const shot = S.scenes.find((x) => String(x.id) === sc)?.shots[+k]; if (!shot) continue;
+    const all = [...ts.filter((t) => !t.current), { try: ts.filter((t) => !t.current).length + 1, faults: left.get(name) ?? 0, current: true }];
+    const best = all.reduce((a, b) => (b.faults <= a.faults ? b : a)), f = shotFile({ scene: +sc, k: +k });
+    if (!best.current && fs.existsSync(f.replace(".png", `-try${best.try}.png`))) {
+      fs.copyFileSync(f, f.replace(".png", `-try${all.length}.png`)); fs.copyFileSync(f.replace(".png", `-try${best.try}.png`), f);
+      shot.imagePrompt = best.imagePrompt; shot.seed = best.seed; fs.rmSync(f.replace(".png", "_fg.png"), { force: true });
+    }
+    all.forEach((t) => (t.kept = t === best)); tries[name] = all;
+  }
+  fs.writeFileSync(tf, JSON.stringify(tries, null, 1)); fs.writeFileSync(V("storyboard.json"), JSON.stringify(S, null, 1));
 }
 /** Story beats (docs/experiments/2026-11-28-story-beats): AI motion shots with a storyboard "beat" (what the picture must show);
  *  "key" ones must show it before Wan runs, because Wan only animates what the picture already holds. */
@@ -172,6 +270,21 @@ function forceBeats(r) {
     const s = keyBeat(n); if (s && !/^shown/i.test(String(v)) && !has.has(n)) redo.push({ scene: s.scene, shot: s.k, reason: `key beat ${v}`, seed: (s.seed || 7) + 211 });
   }
   return redo;
+}
+/** One picture per character for the CHECK JOB (4 Dec 2026, lyrebird test: WildMale was brown in some shots and black-headed in
+ *  others; no step compared shots with each other): characters/_sheets/<name>.jpg = the hero first, then every shot it is in,
+ *  labelled, so the checker sees the odd one out at a glance. Written only into characters/_sheets/. */
+async function charSheets() {
+  const dir = V("characters", "_sheets"); fs.mkdirSync(dir, { recursive: true });
+  for (const who of Object.keys(sb()?.characters || {})) {
+    const files = [heroFile(who), ...shots().filter((x) => (x.cast || []).includes(who)).map(shotFile)].filter((f) => fs.existsSync(f)).slice(0, 24);
+    if (files.length < 3) continue;
+    const cols = Math.min(8, files.length), W = 200, H = 356, out = path.join(dir, `${slug(who)}.jpg`);
+    const label = (f) => path.basename(f, ".png").replace(/[^a-z0-9_-]/gi, "");
+    const fc = files.map((f, i) => `[${i}:v]scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,setsar=1,drawtext=text='${label(f)}':fontsize=18:fontcolor=yellow:borderw=2:x=4:y=4[v${i}]`).join(";");
+    const layout = files.map((_, i) => `${(i % cols) * W}_${Math.floor(i / cols) * H}`).join("|");
+    await sh("ffmpeg", ["-v", "error", "-y", ...files.flatMap((f) => ["-i", f]), "-filter_complex", `${fc};${files.map((_, i) => `[v${i}]`).join("")}xstack=inputs=${files.length}:layout=${layout}:fill=black`, "-frames:v", "1", out], "4-image-check.log").catch(() => {});
+  }
 }
 /** Key beats shown after the picture check (latest verdict per shot wins) -> assets/beat-check.json. */
 function beatCount() {
@@ -222,6 +335,62 @@ const items = [
     run: () => agent("script-writer", `Video folder: ${rel(VD)}. Read brief.json there and write research.md and script.json as your instructions say.`, "1-script.log") },
   { id: "board", step: 1, label: "Storyboard (scenes, shots)", est: 120, out: "storyboard.json",
     run: () => agent("storyboard-artist", `Video folder: ${rel(VD)}. Write storyboard.json from brief.json and script.json.`, "2-storyboard.log") },
+  { id: "board-check", step: 1, label: "Check storyboard (visual types, pacing)", est: 240, out: "board-check-done.json",
+    // P9 (30 Nov 2026): a fresh-eyes review of the plan BEFORE any picture is drawn (off-topic shots, missing number cards or maps,
+    // slow pacing), then the storyboard artist applies the fixes once. Pictures and Wan clips are the expensive part, so fix the plan first.
+    run: async (it) => {
+      if (!fs.existsSync(V("board-review.json"))) { it.detail = "reviewing the plan"; await agent("reviewer", `Video folder: ${rel(VD)}. STORYBOARD JOB: review script.json and storyboard.json and write board-review.json.`, "2b-board-check.log"); }
+      const fixes = readJson(V("board-review.json"))?.fixes || [];
+      if (fixes.length) { it.detail = `applying ${fixes.length} fix(es)`; await agent("storyboard-artist", `Video folder: ${rel(VD)}. FIX JOB: apply every fix in board-review.json to storyboard.json (keep everything else as it is; keep anchors valid; keep valid JSON).`, "2b-board-check.log"); }
+      fs.writeFileSync(V("board-check-done.json"), JSON.stringify({ done: new Date().toISOString(), fixes: fixes.length }, null, 1));
+    } },
+  { id: "photos", when: WAN, step: 1, label: "Character photos (your uploads)", est: 30, out: "photos-done.json",
+    // 1 Dec 2026 (the user): before any hero is drawn, a run started from FE-Reelix (env REELIX_ASK_PHOTOS=1) waits for the user to
+    // upload up to 6 real photos per character. It writes characters/photo-request.json (who, kind, species, shots, until); FE-Reelix
+    // saves the uploads as characters/upload/<name>-1..6.<ext> and writes characters/photo-answer.json on Continue / Skip.
+    // 5 minutes with no change (REELIX_PHOTO_WAIT_MIN) = carry on: uploads are used, the photo search fills in the rest. Terminal runs never wait,
+    // but photos placed in characters/upload/ by hand are used the same way. Uploads beat the search: they become
+    // <name>-photo-1..N.jpg with a photo-pick.json, so animalPhotos() does not search and the hero is drawn from photo 1.
+    run: async (it) => {
+      const S = sb() || {}, names = Object.keys(S.characters || {}), up = V("characters", "upload");
+      const req = V("characters", "photo-request.json"), ans = V("characters", "photo-answer.json");
+      fs.mkdirSync(up, { recursive: true });
+      if (process.env.REELIX_ASK_PHOTOS === "1" && names.length && !fs.existsSync(ans)) {
+        // 5 minutes with no change from the user = carry on (the user, 1 Dec 2026). Every upload, removal or reorder in
+        // characters/upload/ starts the 5 minutes again; `until` in photo-request.json follows it so FE-Reelix shows the right time.
+        const idle = Number(process.env.REELIX_PHOTO_WAIT_MIN || 5) * 60000;
+        const last = () => Math.max(0, ...[up, ...fs.readdirSync(up).map((f) => path.join(up, f))].map((f) => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } }));
+        const ask = (until) => fs.writeFileSync(req, JSON.stringify({ asked: new Date(t0).toISOString(), until, idleMin: idle / 60000, max: 6, characters: names.map((w) => {
+          const k = (S.kinds || {})[w] || {};
+          return { who: w, slug: slug(w), kind: k.kind || "human", species: k.species || "", shots: shots().filter((x) => (x.cast || []).includes(w)).length }; }) }, null, 1));
+        const t0 = Date.now(); let until = t0 + idle; ask(until); it.paused = true;
+        while (!fs.existsSync(ans) && Date.now() < until) {
+          const next = Math.max(t0, last()) + idle;
+          if (next > until) { until = next; ask(until); }
+          const at = new Date(until).toTimeString().slice(0, 5);
+          if (!it.detail?.endsWith(at)) { it.detail = `waiting for your photos, carries on by itself at ${at}`; it.waitUntil = until; tick(true); }
+          await new Promise((r) => setTimeout(r, 2000));
+        }
+        it.paused = false; it.waitUntil = 0; it.t0 = Date.now(); it.detail = "";
+      }
+      let used = 0;
+      for (const w of names) {
+        const s = slug(w), num = (f) => Number(f.match(/-(\d+)\.[a-z]+$/i)[1]);
+        const files = fs.readdirSync(up).filter((f) => new RegExp(`^${s}-\\d+\\.(jpe?g|png|webp|heic)$`, "i").test(f)).sort((a, b) => num(a) - num(b)).slice(0, 6);
+        if (!files.length) continue;
+        for (const f of fs.readdirSync(V("characters"))) if (new RegExp(`^${s}-photo-\\d+\\.jpg$`).test(f)) fs.rmSync(V("characters", f));
+        const keep = [];
+        for (const [i, f] of files.entries()) {
+          const out = `${s}-photo-${i + 1}.jpg`; it.detail = `${w}: your photo ${i + 1} of ${files.length}`;
+          await sh("sips", ["-s", "format", "jpeg", "-Z", "1600", path.join(up, f), "--out", V("characters", out)], "3-heroes.log"); keep.push(out);
+        }
+        fs.writeFileSync(V("characters", `${s}-photo-pick.json`), JSON.stringify({ keep, source: "uploaded by the user" }, null, 1));
+        fs.writeFileSync(V("characters", `${s}-photo.json`), JSON.stringify({ source: "uploaded by the user", photos: [] }, null, 1));
+        used++;
+      }
+      fs.writeFileSync(V("photos-done.json"), JSON.stringify({ done: new Date().toISOString(), uploaded: used, characters: names.length,
+        answer: readJson(ans)?.answer || (fs.existsSync(ans) ? "continue" : "no answer") }, null, 1));
+    } },
   { id: "heroes", when: WAN, step: 1, label: "Draw each character's hero picture (+ object references)", est: 120, out: null,
     run: async (it) => {
       // AI motion V3: one clean full-body picture per character; every shot is then drawn with it as reference (same face and clothes)
@@ -230,6 +399,8 @@ const items = [
       for (const [i, [who, desc]] of cs.entries()) {
         const out = heroFile(who); if (fs.existsSync(out)) continue;
         it.detail = `${who} (${i + 1} of ${cs.length})`; it.frac = i / cs.length;
+        const photos = kindOf(who) ? await animalPhotos(who) : photoFiles(who);   // people: only photos the user uploaded
+        if (photos.length) { it.detail = `${who}: from ${uploaded(who) ? "your" : "a real"} photo (${i + 1} of ${cs.length})`; await drawHero(who, desc, 11 + i, photos[0], "", uploaded(who)); continue; }
         // per kind (approved 26 Nov 2026, docs/experiments/2026-11-25-animal-characters): an animal is drawn in its own natural pose,
         // never "standing straight, arms at the sides, two hands" (that made every fish, crab and dormouse stand like a person)
         const k = kindOf(who), body = !k ? "Full body, standing straight facing the camera, arms relaxed at the sides, exactly two hands, friendly natural expression."
@@ -242,6 +413,55 @@ const items = [
       const objs = [...new Set((S.scenes || []).flatMap((x) => (x.shots || []).flatMap((h) => h.objects || [])))].filter((f) => !fs.existsSync(objFile(f)));
       for (const [i, f] of objs.entries()) { it.detail = `object ${path.basename(f)} (${i + 1} of ${objs.length})`; await sh("bash", [T("object_ref.sh"), VD, f, objFile(f)], "3-heroes.log"); }
     } },
+  { id: "hero-check", when: WAN, step: 1,   // fix 30 Nov 2026: `when` runs before the storyboard exists, so the animal test is inside run
+    label: "Check heroes (body parts vs real photo)", est: 150, out: "hero-check-done.json",
+    // P2 (30 Nov 2026): every animal hero is checked part by part against its anatomy list and the real photo; best of 3 tries kept; at most
+    // MAX_REDRAWS redraws each (the next photo, a new seed), then it is kept as it is.
+    run: async (it) => {
+      const S = sb() || {}, cf = V("assets", "redraws.json"); fs.mkdirSync(V("assets"), { recursive: true });
+      // who is checked: animals and creatures, plus people the user uploaded photos for (4 Dec 2026: the builder was never checked)
+      const checked = (w) => fs.existsSync(heroFile(w)) && ((kindOf(w) && kindOf(w).kind !== "object") || (!kindOf(w) && uploaded(w)));
+      if (!Object.keys(S.characters || {}).some(checked))
+        return fs.writeFileSync(V("hero-check-done.json"), JSON.stringify({ done: new Date().toISOString(), skipped: "no animal heroes and no uploaded people" }, null, 1));
+      const people = Object.keys(S.characters || {}).filter((w) => checked(w) && !kindOf(w));
+      // Best try wins (1 Dec 2026): every try is saved as characters/<name>-hero-try<N>.png with its fault count (failed part,
+      // colour, forbidden and photo checks); after the last check the try with the fewest faults becomes the hero (ties: the later one).
+      const tf = V("assets", "hero-tries.json"), tries = readJson(tf, {}) || {};
+      const faults = (rv, who) => { const c = rv?.checks?.[who] || {}, bad = (o, w) => Object.values(o || {}).filter((v) => String(v).trim().toLowerCase().startsWith(w)).length;
+        const n = bad(c.parts, "no") + bad(c.colours, "no") + bad(c.person, "no") + bad(c.forbidden, "yes") + (String(c.photo || "").toLowerCase().startsWith("different") ? 1 : 0)
+          + (String(c.clean || "").toLowerCase().startsWith("no") ? 1 : 0);
+        const r = (rv?.redo || []).find((x) => x.who === who); return r ? Math.max(1, n, +r.faults || 0) : n; };   // the checker's own count wins when higher
+      const tryFile = (who, n) => heroFile(who).replace(/\.png$/, `-try${n}.png`);
+      for (let round = 1; round <= MAX_REDRAWS + 1; round++) {
+        const file = round === 1 ? "hero-review.json" : `hero-review-${round}.json`;
+        if (!fs.existsSync(V(file))) { it.detail = round === 1 ? "checking the animal heroes" : `re-checking redrawn heroes, round ${round}`;
+          await agent("visual-artist", `Video folder: ${rel(VD)}. HERO JOB: check the animal hero pictures${people.length ? ` and the people with uploaded photos (${people.join(", ")})` : ""} and write ${file}.${round > 1 ? " Check only the heroes redrawn since the last review." : ""}${round > MAX_REDRAWS ? " This is the last check: check it as strictly as before; it will not be redrawn again, the best try is kept." : ""}`, "3b-hero-check.log"); }
+        const rv = readJson(V(file)) || {}, count = readJson(cf, {}) || {};
+        const looked = round === 1 ? Object.keys(S.characters || {}).filter(checked)
+          : Object.keys(tries).filter((w) => (tries[w].length) === (count[`hero:${w}`] || 0));   // heroes redrawn in the last round
+        for (const w of looked) { tries[w] = tries[w] || []; if (tries[w].length > (count[`hero:${w}`] || 0)) continue;
+          const n = tries[w].length + 1; fs.copyFileSync(heroFile(w), tryFile(w, n)); tries[w].push({ try: n, faults: faults(rv, w), review: file }); }
+        fs.writeFileSync(tf, JSON.stringify(tries, null, 1));
+        const redo = (rv.redo || []).filter((r) => S.characters?.[r.who]);
+        if (!redo.length || round > MAX_REDRAWS) break;
+        for (const r of redo) {
+          const key = `hero:${r.who}`; if ((count[key] || 0) >= MAX_REDRAWS) continue;
+          count[key] = (count[key] || 0) + 1; fs.writeFileSync(cf, JSON.stringify(count, null, 1));
+          const photos = photoFiles(r.who), photo = photos.length ? photos[(count[key] - 1) % photos.length] : null;   // 1st redraw: same photo + the fix sentence; 2nd: the next photo
+          it.detail = `redrawing ${r.who}: ${r.reason || ""}`.slice(0, 70);
+          // the last redraw (or any redraw of an uploaded character) drops the storyboard's colour words: a fault that came back
+          // twice comes from the prompt, not the seed (4 Dec 2026: the Female lyrebird stayed orange in all 3 tries)
+          await drawHero(r.who, S.characters[r.who], r.seed ?? 11 + 100 * count[key], photo, r.fix || "", Boolean(photo) && (uploaded(r.who) || count[key] >= MAX_REDRAWS));
+        }
+      }
+      for (const [w, ts] of Object.entries(tries)) {
+        const best = ts.reduce((a, b) => (b.faults <= a.faults ? b : a));
+        if (fs.existsSync(tryFile(w, best.try))) fs.copyFileSync(tryFile(w, best.try), heroFile(w));
+        ts.forEach((t) => (t.kept = t === best));
+      }
+      fs.writeFileSync(tf, JSON.stringify(tries, null, 1));
+      fs.writeFileSync(V("hero-check-done.json"), JSON.stringify({ done: new Date().toISOString() }, null, 1));
+    } },
   { id: "anchors", when: PICS, step: 1, label: "Draw anchor frames first", est: 240, out: null,
     run: async (it) => {
       const as = anchorShots(); it.est = Math.max(30, as.length * 75);
@@ -251,7 +471,22 @@ const items = [
     run: async (it) => {
       if (!anchorShots().length) return fs.writeFileSync(V("anchor-review.json"), JSON.stringify({ redo: [], notes: "no characters" }));
       await agent("visual-artist", `Video folder: ${rel(VD)}. ANCHOR JOB: check the anchor frames and write anchor-review.json.`, "4a-anchors.log");
-      await redraw(readJson(V("anchor-review.json"))?.redo || [], it, "4a-anchors.log");
+      const ar = readJson(V("anchor-review.json")) || {}, redo = [...(ar.redo || [])];
+      // a flaw that comes from the hero (4 Dec 2026: WildMale's eye-spot fans were copied into ~12 shots): fix the hero FIRST, before
+      // any other shot is drawn from it, then redraw that hero's anchor shots. Only while the hero has redraws left (MAX_REDRAWS).
+      const cf = V("assets", "redraws.json"), count = readJson(cf, {}) || {}, S = sb() || {};
+      // 5 Dec 2026 (user OK): when the anchor shots prove the flaw is in the hero itself, the hero gets ONE extra redraw even at the
+      // cap ("heroExtra:<who>"; the WildMale's second head in the tail came back in 3 shots because the hero had no redraws left).
+      const may = (w) => (count[`hero:${w}`] || 0) < MAX_REDRAWS || !count[`heroExtra:${w}`];
+      for (const h of (ar.heroes || []).filter((h) => S.characters?.[h.who] && may(h.who))) {
+        if ((count[`hero:${h.who}`] || 0) >= MAX_REDRAWS) count[`heroExtra:${h.who}`] = 1; else count[`hero:${h.who}`] = (count[`hero:${h.who}`] || 0) + 1;
+        fs.writeFileSync(cf, JSON.stringify(count, null, 1));
+        const photo = photoFiles(h.who)[0] || null; it.detail = `redrawing hero ${h.who}: ${h.reason || ""}`.slice(0, 70);
+        await drawHero(h.who, S.characters[h.who], (h.seed ?? 11) + 300, photo, h.fix || "", Boolean(photo));
+        for (const a of anchorShots().filter((a) => a.who.includes(h.who))) if (!redo.some((r) => normRedo(r)?.scene === a.scene && normRedo(r)?.shot === a.k))
+          redo.push({ scene: a.scene, shot: a.k, reason: `hero ${h.who} redrawn: ${h.reason || ""}`, faults: 1 });
+      }
+      await redraw(redo, it, "4a-anchors.log");
     } },
   { id: "cast", when: PICS, step: 1, label: "Cut out characters (references)", est: 90, out: "characters/cast.json",
     run: async (it) => {
@@ -278,7 +513,7 @@ const items = [
     } },
   { id: "check", when: PICS, step: 1, label: "Check vs characters, redraw", est: 240, out: "image-check-done.json",   // written last: a stopped check continues (28 Nov)
     run: async (it) => {
-      it.detail = "face check"; faceCheck();
+      it.detail = "face check"; faceCheck(); it.detail = "character sheets"; await charSheets();
       const BT = BEATS() ? " Also do the BEAT TEST." : "";
       const frames = shots().filter((s) => fs.existsSync(shotFile(s))).map((s) => `s${s.scene}_${s.k}`);
       if (fs.existsSync(V("image-review.json"))) { /* first round already done (a resumed run): continue with the re-checks */ }
@@ -295,25 +530,30 @@ const items = [
         }
         fs.writeFileSync(V("image-review.json"), JSON.stringify({ redo: all, beats, notes: notes.join(" | ") }, null, 1));
       }
-      let prev = "image-review.json", redo = forceBeats(readJson(V(prev)));
-      // every redraw is checked again (a redraw can fail the same way); up to 3 rounds, then whatever is left goes to the reviewer.
+      // fix 4 Dec 2026: the checker lists every bad picture (also at the cap); the pipeline keeps the capped ones as unresolved
+      const unresolved = [], split = (list) => { const ok = list.map((r) => normRedo(r, "4-image-check.log")).filter(Boolean);
+        unresolved.push(...ok.filter((r) => !underCap(r))); return ok.filter(underCap); };
+      let prev = "image-review.json", redo = split(forceBeats(readJson(V(prev))));
+      // every redraw is checked again (a redraw can fail the same way); up to 2 redraw rounds (MAX_REDRAWS), then whatever is left goes to the reviewer.
       // Each round keeps its file, so a stopped or failed run continues from the round it was in (a redraw newer than the review that
       // asked for it is kept, not drawn again).
-      for (let round = 2; redo.length && round <= 4; round++) {
+      for (let round = 2; redo.length && round <= 3; round++) {
         const file = `image-review-${round}.json`;
         if (!fs.existsSync(V(file))) {
           const asked = fs.statSync(V(prev)).mtimeMs, made = (r) => { const f = shotFile({ scene: r.scene, k: r.shot }); return fs.existsSync(f) && fs.statSync(f).mtimeMs > asked; };
           await redraw(redo.filter((r) => !made(r)), it, "4-image-check.log");
           it.detail = `re-checking ${redo.length} redrawn frame(s), round ${round}`; faceCheck();
           const names = redo.map((r) => `s${r.scene}_${r.shot}`), list = names.join(", ");
-          const twice = BT && round >= 3 ? names.filter(keyBeat) : [];   // a key beat redrawn twice: the next redraw is a close-up of the action
-          const close = twice.length ? ` Key beat shot(s) ${twice.join(", ")} were redrawn twice already: if a key beat is still missing, write a close-up imagePrompt that frames only the action.` : "";
-          await agent("visual-artist", `Video folder: ${rel(VD)}. CHECK JOB, re-check only these redrawn frames: ${list}. Write ${file}.${BT}${close}${round === 4 ? " This is the last round: only list a frame if it is clearly broken." : ""}`, "4-image-check.log");
+          const twice = BT && round >= 2 ? names.filter(keyBeat) : [];   // a key beat already redrawn once: the last redraw is a close-up of the action
+          const close = twice.length ? ` Key beat shot(s) ${twice.join(", ")} were redrawn once already: if a key beat is still missing, write a close-up imagePrompt that frames only the action.` : "";
+          await agent("visual-artist", `Video folder: ${rel(VD)}. CHECK JOB, re-check only these redrawn frames: ${list}. Write ${file}.${BT}${close}${round === 3 ? " This is the last round: check as strictly as before (give every redo its faults count); nothing is redrawn after it, the best of the 3 tries is kept." : ""}`, "4-image-check.log");
         }
-        redo = round < 4 ? forceBeats(readJson(V(file))) : [];
-        if (round === 4) { const left = readJson(V(file))?.redo || []; if (left.length) fs.writeFileSync(V("image-unresolved.json"), JSON.stringify(left, null, 1)); }
+        redo = round < 3 ? split(forceBeats(readJson(V(file)))) : [];
+        if (round === 3) unresolved.push(...(readJson(V(file))?.redo || []).map((r) => normRedo(r)).filter(Boolean));
         prev = file;
       }
+      if (unresolved.length) fs.writeFileSync(V("image-unresolved.json"), JSON.stringify(unresolved, null, 1));
+      pickBestShots(readJson(V(prev)));
       const b = BT ? beatCount() : null; if (b) it.detail = `Key beats shown: ${b.shown} of ${b.key}`;
       fs.writeFileSync(V("image-check-done.json"), JSON.stringify({ done: new Date().toISOString(), ...(b ? { keyBeats: b.key, shown: b.shown } : {}) }, null, 1));
     } },
@@ -339,7 +579,7 @@ const items = [
     run: () => agent("sound-designer", `Video folder: ${rel(VD)}. Write assets/sfx.json.`, "7b-sfx.log") },
   { id: "motion", when: WAN, step: 3, label: "Animate shots (Wan AI motion)", est: 1800, out: null,
     // first guess before the step runs: ~14 min per moving shot (measured on a 16 GB Mac), so the panel is honest from the start
-    guess: () => Math.max(900, (Math.ceil(shots().filter((s) => s.engine !== "kinetic").length * MOVE_RATIO) || 8) * 820 + 120),
+    guess: () => Math.max(900, (Math.max(0, Math.ceil(shots().length * MOVE_RATIO) - shots().filter((s) => s.engine === "kinetic" || s.engine === "custom").length) || 8) * 820 + 120),
     run: async (it) => {
       buildTimeline();   // shot lengths come from the voice timing
       const tl = readJson(V("project", "timeline.json")); const all = shots();
@@ -348,15 +588,24 @@ const items = [
       const portrait = B.height > B.width, ww = portrait ? W.width : W.height, wh = portrait ? W.height : W.width;
       // Shorts: every shot moves. Long videos: only shots the storyboard marks "move": true (the key moments).
       // Shorts and long videos: ~75% of shots move (user 29 Nov 2026): "move"/key shots first, then the longest; the rest stay stills with camera moves.
-      const cand = all.map((s, i) => ({ ...s, dur: tl.scenes[i]?.duration || 3 })).filter((s) => s.engine !== "kinetic");
-      const want = Math.ceil(cand.length * MOVE_RATIO);
-      const pick = new Set([...cand].sort((a, b) => (b.move === true || b.key === true) - (a.move === true || a.key === true) || b.dur - a.dur).slice(0, want));
-      const moving = cand.filter((s) => pick.has(s));
+      // P3 (30 Nov 2026): code-drawn shots (custom: map, diagram, comparison; kinetic: number cards) already move and count
+      // toward the 75%; Wan picks the rest from the picture shots.
+      const coded = all.filter((s) => s.engine === "kinetic" || s.engine === "custom").length;
+      const cand = all.map((s, i) => ({ ...s, dur: tl.scenes[i]?.duration || 3 })).filter((s) => s.engine !== "kinetic" && s.engine !== "custom");
+      const want = Math.max(0, Math.ceil(all.length * MOVE_RATIO) - coded);
+      // v3 fix (1 Dec 2026): a clip that fails both tries (P5) becomes a still, so the next best picture shot is animated in its
+      // place (up to 2 refill passes) and the share of moving shots stays at MOVE_RATIO (v3 fell to 68% with 3 failed clips).
+      const failed = (s) => fs.existsSync(V("assets", "clips", "raw", `s${s.scene}_${s.k}.failed.mp4`));
+      let moving = [];
+      for (let pass = 0; pass < 3; pass++) {
+      const pick = new Set(cand.filter((s) => !failed(s)).sort((a, b) => (b.move === true || b.key === true) - (a.move === true || a.key === true) || b.dur - a.dur).slice(0, want));
+      moving = cand.filter((s) => pick.has(s));
+      if (pass) it.detail = `refilling: ${moving.filter((s) => !fs.existsSync(V("assets", "clips", "raw", `s${s.scene}_${s.k}.mp4`))).length} more clip(s) for failed ones`;
       fs.mkdirSync(V("assets", "clips", "raw"), { recursive: true }); fs.mkdirSync(V("assets", "clips", "in"), { recursive: true });
       const jobs = [];
       for (const s of moving) {
         const name = `s${s.scene}_${s.k}`, raw = V("assets", "clips", "raw", `${name}.mp4`);
-        if (fs.existsSync(raw) || !fs.existsSync(shotFile(s))) continue;
+        if (fs.existsSync(raw) || fs.existsSync(raw.replace(".mp4", ".failed.mp4")) || !fs.existsSync(shotFile(s))) continue;   // .failed = both tries failed the clip check (P5): stays a still
         const inp = V("assets", "clips", "in", `${name}.png`);
         spawnSync("magick", [shotFile(s), "-resize", `${ww}x${wh}^`, "-gravity", "center", "-extent", `${ww}x${wh}`, inp]);
         // AI motion V4: Wan makes enough source to play the shot at its speed plan (default 1.0x = normal speed)
@@ -368,7 +617,7 @@ const items = [
         // People keep the old wording. Approved 26 Nov 2026 (docs/experiments/2026-11-25-animal-characters: 4 of 4 clips kept the dormouse).
         const SB = sb() || {}, beasts = (s.cast || []).filter(kindOf), people = (s.cast || []).length - beasts.length;
         const looks = beasts.map((n) => (SB.characters?.[n] || n).replace(s.props ? /,?\s*(wearing )?no clothes/gi : /$^/, "")).join("; ");
-        const keep = beasts.map((n) => { const k = kindOf(n); return `the same ${k.species || "animal"} as in the image from the first frame to the last${k.keep ? `: ${k.keep}` : ""}${k.kind === "object" ? "" : `, a real ${k.species || "animal"} body and posture`}`; }).join("; ");
+        const keep = beasts.map((n) => { const k = kindOf(n); return `the same ${k.species || "animal"} as in the image from the first frame to the last${k.keep ? `: ${k.keep}` : ""}${k.kind === "object" ? "" : `, a real ${k.species || "animal"} body and posture${k.pose ? ` (${k.pose})` : ""}, never standing upright like a person, its colours never change`}`; }).join("; ");
         const head = beasts.length ? `${looks}${s.props ? `. In this shot: ${s.props}` : ""}. ` : "";
         const tail = beasts.length ? ` ${keep[0].toUpperCase()}${keep.slice(1)}${s.props ? `, still with ${s.props}` : ""}.` : "";
         // A shot with nobody in it (cast []) must not ask for faces: "Consistent faces and clothes ... expressive faces" made Wan
@@ -381,9 +630,9 @@ const items = [
       if (jobs.length) {
         // Wan needs ~22 GB with swap: a music server left running (ACE-Step on :8001, ~7-18 GB) gets it killed by macOS. Free it first.
         it.detail = "freeing memory (closing the music server if open)"; freeMusic();
-        it.est = jobs.length * 820 + 120; it.detail = `reading ${jobs.length} motion prompt(s)`;
+        it.est = Math.round(jobs.length * 820 * 1.25) + 120;   // ~1 in 4 clips needs a 2nd try (P5) it.detail = `reading ${jobs.length} motion prompt(s)`;
         fs.writeFileSync(V("assets", "clips", "jobs.json"), JSON.stringify({ model_dir: home(W.model), w: ww, h: wh, jobs }, null, 1));
-        const t0 = Date.now(), lp = path.join(LOG, "8a-motion.log"), made = () => jobs.filter((j) => fs.existsSync(j.out)).length;
+        const t0 = Date.now(), lp = path.join(LOG, "8a-motion.log"), made = () => jobs.filter((j) => fs.existsSync(j.out) || fs.existsSync(j.out.replace(".mp4", ".failed.mp4"))).length;
         // macOS sometimes stops a long GPU job mid-decode ("[METAL] Command buffer execution failed: Impacting Interactivity").
         // Clips made so far are kept and the read prompts are saved (prompts.safetensors), so Wan simply starts again on the
         // rest. Gives up after 3 such stops in a row with no new clip, or at once on any other error.
@@ -404,6 +653,8 @@ const items = [
             it.detail = `GPU stop, starting again (${made()} of ${jobs.length} clips made)`;
           }
         }
+      }
+      if (!jobs.length) break;
       }
       it.detail = "matching colours + balanced grade";
       fs.writeFileSync(V("assets", "clips", "grade.json"), JSON.stringify({ width: B.width, height: B.height, fps: B.fps || 30,
@@ -442,7 +693,9 @@ const items = [
       const cs = shots().filter((s) => s.engine === "custom" && !fs.existsSync(V("project", "custom", `S${s.scene}_${s.k}.tsx`)));
       if (!cs.length) return;
       it.detail = `${cs.length} scene(s)`;
-      await agent("animator", `Video folder: ${rel(VD)}. Build job: write the custom scenes for these shots: ${cs.map((s) => `S${s.scene}_${s.k}`).join(", ")}.`, "8b-build3d.log");
+      // v3 fix (1 Dec 2026): names alone let the animator swap the map and the eye diagram; each file now gets its own brief + words
+      const said = (s) => { const L = readJson(V("assets", "lines.json"), {}) || {}; return (L.lines || []).filter((l) => l.scene === s.scene).map((l) => l.text).join(" ").slice(0, 300); };
+      await agent("animator", `Video folder: ${rel(VD)}. Build job: write the custom scenes for these shots. Each file draws ONLY its own shot (never swap them); start each file with a comment naming its visualType and cue word:\n${cs.map((s) => `- project/custom/S${s.scene}_${s.k}.tsx = storyboard scene ${s.scene}, shot index ${s.k}: visualType ${s.visualType || "custom"}, cue word "${s.cue || ""}", shows: ${(s.beat || s.imagePrompt || "").slice(0, 260)} | scene words: ${said(s)}`).join("\n")}`, "8b-build3d.log");
     } },
   { id: "timeline", step: 3, label: "Build timeline", est: 5, out: "project/timeline.json", run: () => buildTimeline() },
   { id: "render", step: 3, label: "Render video (Remotion)", est: 150, out: "final.mp4",
@@ -477,6 +730,13 @@ const items = [
       if (!fs.existsSync(V("thumbnail.json"))) await agent("thumbnail-designer", `Video folder: ${rel(VD)}. Write thumbnail.json and youtube.md.`, "11-thumbnail.log");
       await sh(PY, [T("thumbnail.py"), VD], "11-thumbnail.log");
     } },
+  // Subtitles (user, 6 Dec 2026): subtitles.en.srt from the script words + their times (code, seconds), then the translator agent
+  // writes subtitles.hi.srt (same cues and times) and youtube.hi.md (Hindi title, description, tags). All three go into YouTube Studio.
+  { id: "subtitles", step: 4, label: "Subtitles (English + Hindi)", est: 90, out: "subtitles.hi.srt",
+    run: async () => {
+      await sh(PY, [T("subtitles.py"), VD], "11b-subtitles.log");
+      await agent("translator", `Video folder: ${rel(VD)}. Write subtitles.hi.srt and youtube.hi.md.`, "11b-subtitles.log");
+    } },
   { id: "memory", step: 4, label: "Agents save lessons to memory", est: 120, out: "lessons.md", optional: true,
     run: () => agent("producer", `Video folder: ${rel(VD)}. Memory job: read image-review.json, review.json, review.md and the logs, then add 1-3 specific new lessons to each relevant .claude/agent-memory/<agent>/MEMORY.md (no duplicates; follow the 'Memory growth' rule in CLAUDE.md: if a MEMORY.md nears 60 lines or one topic has 5+ lessons, move them into a topic file in that folder and leave a one-line pointer in MEMORY.md), and write lessons.md listing what you added.`, "12-memory.log").then(() => { const lines = []; tidyMemory((l) => lines.push(l)); fs.appendFileSync(path.join(LOG, "12-memory.log"), "\n" + lines.join("\n") + "\n"); }) },
 ].filter((x) => !x.when || x.when())   // only the steps this look actually runs (3D looks have no picture steps)
@@ -501,7 +761,7 @@ function saveNewProps() {
   return added;
 }
 
-/** Scene timing comes from the voice: a scene starts with its first line; shots split the scene evenly. */
+/** Scene timing comes from the voice: a scene starts with its first line; each shot starts on its cue word (even split if missing). */
 function buildTimeline() {
   const L = readJson(V("assets", "lines.json")), S = sb(), cap = readJson(V("assets", "captions.json"), []);
   const total = L.durationSec + 1.2;
@@ -510,16 +770,37 @@ function buildTimeline() {
   const scenes = [];
   S.scenes.forEach((sc, i) => {
     const a = starts[i], b = i + 1 < starts.length ? starts[i + 1] : total, d = (b - a) / sc.shots.length;
+    // v3 fix (1 Dec 2026): each shot starts on its storyboard "cue" word (captions.json word times), not an even split, so a
+    // picture never shows 1-3 s before its words. Falls back to the even split when a cue is missing or out of order.
+    const norm = (w) => String(w || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const words = (cap || []).filter((w) => w.start >= a - 0.05 && w.start < b);
+    let at = [a], wi = 0;
+    for (let k = 1; k < sc.shots.length && at; k++) {
+      const c = norm(String(sc.shots[k].cue || "").split(/\s+/)[0]); let j = c ? words.findIndex((w, x) => x >= wi && norm(w.text) === c) : -1;
+      const t = j >= 0 ? words[j].start - 0.1 : -1;
+      if (t - at[k - 1] < 0.6 || b - t < 0.6) at = null; else { at.push(t); wi = j + 1; }
+    }
+    const st = (k) => (at ? at[k] : a + k * d), du = (k) => (at ? (k + 1 < at.length ? at[k + 1] : b) - at[k] : d);
     sc.shots.forEach((sh, k) => {
       const fg = `images/s${sc.id}_${k}_fg.png`, eng = sh.engine || "image";
       const custom = eng === "custom" && fs.existsSync(V("project", "custom", `S${sc.id}_${k}.tsx`));
       const engine = !PICS() ? (eng === "kinetic" ? "kinetic" : "custom")
-        : WAN() && eng !== "kinetic" && fs.existsSync(V("assets", "clips", `s${sc.id}_${k}.mp4`)) ? "clip"
+        : WAN() && eng !== "kinetic" && eng !== "custom" && fs.existsSync(V("assets", "clips", `s${sc.id}_${k}.mp4`)) ? "clip"
         : eng === "parallax" ? (fs.existsSync(V("assets", fg)) ? "parallax" : "image") : eng === "custom" ? (custom ? "custom" : "image") : eng;
-      scenes.push({ image: PICS() ? `images/s${sc.id}_${k}.png` : "", start: +(a + k * d).toFixed(3), duration: +d.toFixed(3), motion: sh.motion || "zoom-in", engine,
+      scenes.push({ image: PICS() ? `images/s${sc.id}_${k}.png` : "", start: +st(k).toFixed(3), duration: +du(k).toFixed(3), motion: sh.motion || "zoom-in", engine,
         ...(engine === "parallax" ? { fg } : {}), ...(engine === "kinetic" ? { text: sh.text || sc.label || "", sub: sh.sub || "" } : {}),
         ...(engine === "custom" ? { component: `S${sc.id}_${k}` } : {}), ...(engine === "clip" ? { clip: `clips/s${sc.id}_${k}.mp4` } : {}), ...(k === 0 && sc.label ? { label: sc.label } : {}), ...(sh.label ? { note: sh.label } : {}) });
     });
+  });
+  // busy code-drawn shots (5 Dec 2026, lyrebird: four bird-sound cards were on screen for 1.6 s, too fast to read): a custom or
+  // kinetic shot gets at least MIN_BUSY seconds, borrowed from the next shot, then the one before (each keeps at least MIN_KEEP).
+  const MIN_BUSY = 3, MIN_KEEP = 1.5;
+  scenes.forEach((c, i) => {
+    if (c.engine !== "custom" && c.engine !== "kinetic") return;
+    const n = scenes[i + 1], p = scenes[i - 1];
+    let need = MIN_BUSY - c.duration;
+    if (need > 0 && n) { const t = Math.min(need, Math.max(0, n.duration - MIN_KEEP)); n.start = +(n.start + t).toFixed(3); n.duration = +(n.duration - t).toFixed(3); c.duration = +(c.duration + t).toFixed(3); need -= t; }
+    if (need > 0 && p) { const t = Math.min(need, Math.max(0, p.duration - MIN_KEEP)); p.duration = +(p.duration - t).toFixed(3); c.start = +(c.start - t).toFixed(3); c.duration = +(c.duration + t).toFixed(3); }
   });
   const lib = readJson(J("library", "sfx", "index.json"), []); fs.mkdirSync(V("assets", "sfx"), { recursive: true });
   const sfx = (readJson(V("assets", "sfx.json"), []) || []).map((x) => { const e = lib.find((l) => l.id === x.id); if (!e) return null;
@@ -575,5 +856,11 @@ for (const it of items) {
 }
 clearInterval(timer); tick(true);
 const CC = WAN() ? clipCount() : null;
+// CC-BY / CC-BY-SA reference photos (P1): credit them in the upload text once
+try {
+  const credits = fs.readdirSync(V("characters")).filter((f) => f.endsWith("-photo.json")).flatMap((f) => (readJson(V("characters", f))?.photos || []).map((p) => `${p.credit} ${p.source}`));
+  const yt = V("youtube.md");
+  if (credits.length && fs.existsSync(yt) && !fs.readFileSync(yt, "utf8").includes("Reference photos")) fs.appendFileSync(yt, `\n\nReference photos (iNaturalist): ${credits.join("; ")}\n`);
+} catch { /* no characters folder */ }
 const BC = readJson(V("assets", "beat-check.json"), null);   // story beats (picture check), when the storyboard had any
 console.log(`\n  ${pc.green("✔ Done")} in ${fmtDur((Date.now() - t0) / 1000)}\n  ${pc.bold("Video:")}     ${rel(V("final.mp4"))}\n${BC?.key ? `  ${pc.bold("Key beats:")} ${BC.shown} of ${BC.key} shown in the pictures\n` : ""}${CC?.made ? `  ${pc.bold("Wan clips:")} ${CC.kept} of ${CC.made} kept\n` : ""}  ${pc.bold("Thumbnail:")} ${rel(V("thumbnail.png"))}\n  ${pc.bold("Upload text:")} ${rel(V("youtube.md"))}\n`);
