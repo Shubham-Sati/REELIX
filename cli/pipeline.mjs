@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import pc from "picocolors";
-import { ROOT, J, readJson, findClaude, fmtDur, slug, agentModels, LIMIT_RE, limitReset } from "./common.mjs";
+import { ROOT, J, readJson, findClaude, fmtDur, slug, agentModels, LIMIT_RE, limitReset, NET_RE, NET_WAITS_MIN } from "./common.mjs";
 import { panel, draw } from "./ui.mjs";
 import { sparseTags } from "./tags.mjs";
 import { tidyMemory } from "./memory.mjs";
@@ -59,8 +59,27 @@ async function agent(name, task, logName) {
       fs.appendFileSync(lp, `\n### ${name} on ${m.key} (${m.id})\n`);
       const hit = () => { try { return LIMIT_RE.test(fs.readFileSync(lp, "utf8").slice(before)); } catch { return false; } };
       let err = null;
-      try { await sh(CLAUDE, ["-p", task, "--agent", name, "--model", m.id, "--allowedTools", ...tools.split(" "), "--permission-mode", "acceptEdits", "--output-format", "text"], logName, null, "/dev/null"); }
-      catch (e) { err = e; }
+      // Network error (Claude could not reach Anthropic): wait and run the same model again, up to 5 times (1+2+5+10+15 min),
+      // instead of failing the video (roadmap #11; a run died this way at 03:02 on 23 Nov right after a limit wait).
+      for (let tries = 0; ; tries++) {
+        const at = fs.existsSync(lp) ? fs.statSync(lp).size : 0;
+        err = null;
+        try { await sh(CLAUDE, ["-p", task, "--agent", name, "--model", m.id, "--allowedTools", ...tools.split(" "), "--permission-mode", "acceptEdits", "--output-format", "text"], logName, null, "/dev/null"); }
+        catch (e) { err = e; }
+        let text = ""; try { text = fs.readFileSync(lp, "utf8").slice(at); } catch { /* no log to read */ }
+        if (!err || LIMIT_RE.test(text) || !NET_RE.test(text) || tries >= NET_WAITS_MIN.length) break;
+        const min = NET_WAITS_MIN[tries];
+        const ms = process.env.REELIX_TEST_NET_WAIT_MS ? Number(process.env.REELIX_TEST_NET_WAIT_MS) : min * 60000;   // only for testing
+        const running = items.find((i) => i.state === "running");
+        const was = running?.detail;
+        if (running) { running.detail = `network error, trying again in ${min} min (try ${tries + 2} of ${NET_WAITS_MIN.length + 1})`; running.paused = true; running.waitUntil = Date.now() + ms; }
+        note = pc.yellow(`${name}: could not reach Anthropic (network). Trying again in ${min} min (try ${tries + 2} of ${NET_WAITS_MIN.length + 1}).`);
+        fs.appendFileSync(lp, `\n### network error (could not reach Anthropic): ${name} on ${m.key} again in ${min} min (try ${tries + 2} of ${NET_WAITS_MIN.length + 1})\n`);
+        tick(true);
+        await new Promise((r) => setTimeout(r, ms));
+        if (running) { running.detail = was; running.paused = false; running.waitUntil = 0; }
+        fs.appendFileSync(lp, `\n### ${name} on ${m.key} (${m.id}), again after the network error\n`);
+      }
       if (!hit()) { if (err) throw err; return; }
       if (n < models.length - 1) note = pc.yellow(`${name}: ${m.key} is limited or busy, trying ${models[n + 1].key}`);
     }
@@ -554,6 +573,14 @@ const items = [
       }
       if (unresolved.length) fs.writeFileSync(V("image-unresolved.json"), JSON.stringify(unresolved, null, 1));
       pickBestShots(readJson(V(prev)));
+      // bars still there after the last redraw (10 Dec 2026, docs/experiments/2026-12-10-fill-bars): cut them off and fill the frame;
+      // only for pictures the checker named for bars (the tool alone would also cut flat night skies). Original kept in assets/bar-crops/.
+      for (const u of unresolved.filter((r) => /\b(bars?|bands?|borders?|letterbox\w*)\b/i.test(r.reason || ""))) {
+        const f = shotFile({ scene: u.scene, k: u.shot }); if (!fs.existsSync(f)) continue;
+        it.detail = `cutting bars off s${u.scene}_${u.shot}`;
+        const r = spawnSync("python3", [J(ROOT, "tools", "fill_bars.py"), f], { encoding: "utf8" });
+        fs.appendFileSync(V("logs", "4-image-check.log"), `fill_bars s${u.scene}_${u.shot}: ${(r.stdout || r.stderr || "").trim()}\n`);
+      }
       const b = BT ? beatCount() : null; if (b) it.detail = `Key beats shown: ${b.shown} of ${b.key}`;
       fs.writeFileSync(V("image-check-done.json"), JSON.stringify({ done: new Date().toISOString(), ...(b ? { keyBeats: b.key, shown: b.shown } : {}) }, null, 1));
     } },
@@ -703,7 +730,20 @@ const items = [
       // Lego look (Lego V5): smooth every shape the set-builder wrote (rounded boxes, round shapes, no flat shading)
       if (!PICS()) await sh(PY, [T("smooth3d.py"), V("project", "custom")], "9-render.log");
       if (!PICS()) saveNewProps();   // objects built for this video (_prop_<name>.tsx) go into the model library for next time
-      await sh("bash", [T("render.sh"), VD], "9-render.log", (l) => { const m = /(\d+)\/(\d+)/.exec(l); if (m) it.frac = m[1] / m[2]; });
+      const render = () => sh("bash", [T("render.sh"), VD], "9-render.log", (l) => { const m = /(\d+)\/(\d+)/.exec(l); if (m) it.frac = m[1] / m[2]; });
+      try { await render(); }
+      catch (e) {
+        // 6 Dec 2026 (deer Lego video): a too-heavy 3D shot makes Remotion time out on its frames, at any concurrency. Find the shots
+        // of the timed-out frames, let the animator make them cheaper without changing the look, then render once more.
+        const log = fs.readFileSync(path.join(LOG, "9-render.log"), "utf8"), tl = readJson(V("project", "timeline.json")) || {};
+        const frames = [...new Set([...log.matchAll(/at frame (\d+)/g)].map((m) => +m[1]))];
+        const slow = [...new Set(frames.map((f) => (tl.scenes || []).find((s) => f / tl.fps >= s.start && f / tl.fps < s.start + s.duration)).filter((s) => s?.component).map((s) => s.component))];
+        if (PICS() && !slow.length) throw e;
+        if (!slow.length) throw e;
+        it.detail = `frames too slow in ${slow.join(", ")}: making them cheaper`;
+        await agent("animator", `Video folder: ${rel(VD)}. SPEED JOB: the render timed out on frames ${frames.join(", ")} (shots ${slow.join(", ")}). Each of those frames takes far too long to draw. Make these shots and the kit parts they use cheaper WITHOUT changing how they look (follow the SPEED rule in .claude/agents/set-builder.md: one tube instead of ball chains, shared geometry and materials, InstancedMesh for many copies, fewer castShadow). Check with tools/still.sh: each must print a render time under 20 s, and compare each still with the one before your change. Do not re-render the video.`, "9-render.log");
+        it.detail = "rendering again"; await render();
+      }
     } },
   { id: "review", step: 3, label: "Fresh-eyes review (P0/P1/P2)", est: 240, out: "review.json",
     run: () => agent("reviewer", `Video folder: ${rel(VD)}. Review final.mp4 and write review.json.`, "10-review.log") },
@@ -789,7 +829,7 @@ function buildTimeline() {
         : eng === "parallax" ? (fs.existsSync(V("assets", fg)) ? "parallax" : "image") : eng === "custom" ? (custom ? "custom" : "image") : eng;
       scenes.push({ image: PICS() ? `images/s${sc.id}_${k}.png` : "", start: +st(k).toFixed(3), duration: +du(k).toFixed(3), motion: sh.motion || "zoom-in", engine,
         ...(engine === "parallax" ? { fg } : {}), ...(engine === "kinetic" ? { text: sh.text || sc.label || "", sub: sh.sub || "" } : {}),
-        ...(engine === "custom" ? { component: `S${sc.id}_${k}` } : {}), ...(engine === "clip" ? { clip: `clips/s${sc.id}_${k}.mp4` } : {}), ...(k === 0 && sc.label ? { label: sc.label } : {}), ...(sh.label ? { note: sh.label } : {}) });
+        ...(engine === "custom" ? { component: `S${sc.id}_${k}`, ...(sh.speed != null && speedPlan(sh).some((x) => x[1] !== 1) ? { speed: speedPlan(sh) } : {}) } : {}), ...(engine === "clip" ? { clip: `clips/s${sc.id}_${k}.mp4` } : {}), ...(k === 0 && sc.label ? { label: sc.label } : {}), ...(sh.label ? { note: sh.label } : {}) });
     });
   });
   // busy code-drawn shots (5 Dec 2026, lyrebird: four bird-sound cards were on screen for 1.6 s, too fast to read): a custom or
@@ -809,7 +849,7 @@ function buildTimeline() {
   const tagged = sparseTags(scenes, S.scenes.flatMap((sc) => sc.shots), B.format === "video");
   scenes.splice(0, scenes.length, ...tagged);
   const tl = { font: S.font || "Montserrat", sfx, lines: (L.lines || []).map((l) => ({ speaker: l.speaker, start: l.start, end: l.end })), width: B.width, height: B.height, fps: B.fps, title: B.title, accent: S.accent || "#FFB703", scenes, voice: "voice.wav",
-    music: fs.existsSync(V("assets", "music.wav")) ? "music.wav" : null, musicVolume: 0.18, captions: cap, showCaptions: B.captions === true, durationSec: +total.toFixed(2) };
+    music: fs.existsSync(V("assets", "music.wav")) ? "music.wav" : null, musicVolume: 0.18, musicDuck: true, captions: cap, showCaptions: B.captions === true, durationSec: +total.toFixed(2) };
   fs.writeFileSync(V("project", "timeline.json"), JSON.stringify(tl, null, 1));
 }
 

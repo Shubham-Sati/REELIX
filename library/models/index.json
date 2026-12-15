@@ -3,18 +3,20 @@
  "counts": {
   "animal": 13,
   "bicycle": 1,
-  "boat": 48,
-  "building": 3,
-  "bus": 4,
+  "boat": 51,
+  "building": 4,
+  "bus": 5,
   "car": 25,
   "castle": 66,
+  "container": 2,
   "farm": 27,
-  "food": 220,
-  "furniture": 184,
+  "food": 221,
+  "furniture": 185,
   "ground": 72,
   "house": 91,
   "industry": 14,
   "insect": 10,
+  "kitchen": 5,
   "lab": 1,
   "landform": 60,
   "money": 1,
@@ -23,15 +25,18 @@
   "plant": 85,
   "prop": 90,
   "rock": 91,
+  "science": 1,
   "space": 161,
   "street": 89,
-  "tool": 2,
+  "tool": 9,
+  "toy": 1,
   "track": 69,
   "train": 52,
   "tram": 1,
-  "tree": 78,
-  "truck": 12,
-  "vehicle": 1
+  "travel": 1,
+  "tree": 79,
+  "truck": 13,
+  "vehicle": 6
  },
  "models": [
   {
@@ -13355,6 +13360,14 @@
    "code": true
   },
   {
+   "id": "props/balance-scale",
+   "file": "library/props/balance-scale.tsx",
+   "category": "tool",
+   "source": "built for REELIX",
+   "h": 4.9,
+   "code": true
+  },
+  {
    "id": "props/bus-stop",
    "file": "library/props/bus-stop.tsx",
    "category": "street",
@@ -13384,6 +13397,30 @@
    "category": "money",
    "source": "built for REELIX",
    "h": 0.3,
+   "code": true
+  },
+  {
+   "id": "props/domed-government-building",
+   "file": "library/props/domed-government-building.tsx",
+   "category": "building",
+   "source": "built for REELIX",
+   "h": 1.35,
+   "code": true
+  },
+  {
+   "id": "props/enamel-kettle",
+   "file": "library/props/enamel-kettle.tsx",
+   "category": "kitchen",
+   "source": "built for REELIX",
+   "h": 1.75,
+   "code": true
+  },
+  {
+   "id": "props/enamel-pot",
+   "file": "library/props/enamel-pot.tsx",
+   "category": "kitchen",
+   "source": "built for REELIX",
+   "h": 1.15,
    "code": true
   },
   {
@@ -13435,11 +13472,59 @@
    "code": true
   },
   {
+   "id": "props/hunting-rifle",
+   "file": "library/props/hunting-rifle.tsx",
+   "category": "tool",
+   "source": "built for REELIX",
+   "h": 1.1,
+   "code": true
+  },
+  {
+   "id": "props/ingenuity",
+   "file": "library/props/ingenuity.tsx",
+   "category": "vehicle",
+   "source": "built for REELIX",
+   "h": 0.49,
+   "code": true
+  },
+  {
+   "id": "props/jumbo-jet",
+   "file": "library/props/jumbo-jet.tsx",
+   "category": "vehicle",
+   "source": "built for REELIX",
+   "h": 19.4,
+   "code": true
+  },
+  {
    "id": "props/kennel",
    "file": "library/props/kennel.tsx",
    "category": "animal",
    "source": "built for REELIX",
    "h": 1.0,
+   "code": true
+  },
+  {
+   "id": "props/kitchen-spatula",
+   "file": "library/props/kitchen-spatula.tsx",
+   "category": "kitchen",
+   "source": "built for REELIX",
+   "h": 0.03,
+   "code": true
+  },
+  {
+   "id": "props/lunar-lander",
+   "file": "library/props/lunar-lander.tsx",
+   "category": "vehicle",
+   "source": "built for REELIX",
+   "h": 6.6,
+   "code": true
+  },
+  {
+   "id": "props/metal-toaster",
+   "file": "library/props/metal-toaster.tsx",
+   "category": "kitchen",
+   "source": "built for REELIX",
+   "h": 0.95,
    "code": true
   },
   {
@@ -13459,6 +13544,14 @@
    "code": true
   },
   {
+   "id": "props/old-steamer",
+   "file": "library/props/old-steamer.tsx",
+   "category": "boat",
+   "source": "built for REELIX",
+   "h": 4.2,
+   "code": true
+  },
+  {
    "id": "props/open-bonnet-car",
    "file": "library/props/open-bonnet-car.tsx",
    "category": "car",
@@ -13475,11 +13568,27 @@
    "code": true
   },
   {
+   "id": "props/palm-tree",
+   "file": "library/props/palm-tree.tsx",
+   "category": "tree",
+   "source": "built for REELIX",
+   "h": 4.2,
+   "code": true
+  },
+  {
    "id": "props/propliner",
    "file": "library/props/propliner.tsx",
    "category": "vehicle",
    "source": "built for REELIX",
    "h": 1.9,
+   "code": true
+  },
+  {
+   "id": "props/push-lawnmower",
+   "file": "library/props/push-lawnmower.tsx",
+   "category": "tool",
+   "source": "built for REELIX",
+   "h": 0.95,
    "code": true
   },
   {
@@ -13491,11 +13600,35 @@
    "code": true
   },
   {
+   "id": "props/rescue-helicopter",
+   "file": "library/props/rescue-helicopter.tsx",
+   "category": "vehicle",
+   "source": "built for REELIX",
+   "h": 3.4,
+   "code": true
+  },
+  {
    "id": "props/retro-fridge",
    "file": "library/props/retro-fridge.tsx",
    "category": "furniture",
    "source": "built for REELIX",
    "h": 1.65,
+   "code": true
+  },
+  {
+   "id": "props/rubber-stamp",
+   "file": "library/props/rubber-stamp.tsx",
+   "category": "tool",
+   "source": "built for REELIX",
+   "h": 0.62,
+   "code": true
+  },
+  {
+   "id": "props/seismometer",
+   "file": "library/props/seismometer.tsx",
+   "category": "science",
+   "source": "built for REELIX",
+   "h": 0.62,
    "code": true
   },
   {
@@ -13515,11 +13648,43 @@
    "code": true
   },
   {
+   "id": "props/speedometer",
+   "file": "library/props/speedometer.tsx",
+   "category": "tool",
+   "source": "built for REELIX",
+   "h": 2.5,
+   "code": true
+  },
+  {
    "id": "props/stopwatch",
    "file": "library/props/stopwatch.tsx",
    "category": "tool",
    "source": "built for REELIX",
    "h": 2.6,
+   "code": true
+  },
+  {
+   "id": "props/straw-broom",
+   "file": "library/props/straw-broom.tsx",
+   "category": "tool",
+   "source": "built for REELIX",
+   "h": 1.2,
+   "code": true
+  },
+  {
+   "id": "props/table-lamp",
+   "file": "library/props/table-lamp.tsx",
+   "category": "furniture",
+   "source": "built for REELIX",
+   "h": 5.5,
+   "code": true
+  },
+  {
+   "id": "props/takeaway-cup",
+   "file": "library/props/takeaway-cup.tsx",
+   "category": "food",
+   "source": "built for REELIX",
+   "h": 1.15,
    "code": true
   },
   {
@@ -13531,6 +13696,22 @@
    "code": true
   },
   {
+   "id": "props/tiny-suitcase",
+   "file": "library/props/tiny-suitcase.tsx",
+   "category": "travel",
+   "source": "built for REELIX",
+   "h": 0.55,
+   "code": true
+  },
+  {
+   "id": "props/toy-bus",
+   "file": "library/props/toy-bus.tsx",
+   "category": "bus",
+   "source": "built for REELIX",
+   "h": 1.85,
+   "code": true
+  },
+  {
    "id": "props/toy-compass",
    "file": "library/props/toy-compass.tsx",
    "category": "prop",
@@ -13539,11 +13720,27 @@
    "code": true
   },
   {
+   "id": "props/toy-frying-pan",
+   "file": "library/props/toy-frying-pan.tsx",
+   "category": "kitchen",
+   "source": "built for REELIX",
+   "h": 0.42,
+   "code": true
+  },
+  {
    "id": "props/toy-satellite",
    "file": "library/props/toy-satellite.tsx",
    "category": "space",
    "source": "built for REELIX",
    "h": 0.36,
+   "code": true
+  },
+  {
+   "id": "props/toy-truck",
+   "file": "library/props/toy-truck.tsx",
+   "category": "truck",
+   "source": "built for REELIX",
+   "h": 1.5,
    "code": true
   },
   {
@@ -13576,6 +13773,62 @@
    "category": "truck",
    "source": "built for REELIX",
    "h": 2.0,
+   "code": true
+  },
+  {
+   "id": "props/weighing-scale",
+   "file": "library/props/weighing-scale.tsx",
+   "category": "tool",
+   "source": "built for REELIX",
+   "h": 1.9,
+   "code": true
+  },
+  {
+   "id": "props/whaleboat",
+   "file": "library/props/whaleboat.tsx",
+   "category": "boat",
+   "source": "built for REELIX",
+   "h": 0.65,
+   "code": true
+  },
+  {
+   "id": "props/whaleship",
+   "file": "library/props/whaleship.tsx",
+   "category": "boat",
+   "source": "built for REELIX",
+   "h": 12.0,
+   "code": true
+  },
+  {
+   "id": "props/wicker-basket",
+   "file": "library/props/wicker-basket.tsx",
+   "category": "container",
+   "source": "built for REELIX",
+   "h": 0.32,
+   "code": true
+  },
+  {
+   "id": "props/wooden-crate",
+   "file": "library/props/wooden-crate.tsx",
+   "category": "container",
+   "source": "built for REELIX",
+   "h": 0.7,
+   "code": true
+  },
+  {
+   "id": "props/wooden-sled",
+   "file": "library/props/wooden-sled.tsx",
+   "category": "toy",
+   "source": "built for REELIX",
+   "h": 0.3,
+   "code": true
+  },
+  {
+   "id": "props/wright-flyer",
+   "file": "library/props/wright-flyer.tsx",
+   "category": "vehicle",
+   "source": "built for REELIX",
+   "h": 2.7,
    "code": true
   }
  ]

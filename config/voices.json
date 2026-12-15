@@ -19,9 +19,9 @@
   "qwen": {
    "label": "Expressive B (Qwen3-TTS)",
    "short": "Expressive B",
-   "hint": "Voices made from a description (man, woman, child, old...), feelings and acting notes per line. Slowest (about 3 minutes for a Short).",
+   "hint": "One voice made from a description (man, woman, child, old...), copied on every line so it stays the same person; lively, reads feelings from the words. Slowest (about 22 s a line).",
    "sample": "library/voices/samples/qwen.mp3",
-   "secPerLine": 10
+   "secPerLine": 22
   }
  },
  "sampleLines": [

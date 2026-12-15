@@ -31,16 +31,22 @@ export function ideasMd(ideas, heading) {
   return md.join("\n");
 }
 
+/** Remember a picked idea for idea-scout (.claude/agent-memory/idea-scout/picks.md, last 20). Used by the pick below and by
+ *  cli/save-pick.mjs (FE-Reelix calls that when a video is started from an idea). */
+export function savePick(d, topicLabel) {
+  const PK = J(".claude", "agent-memory", "idea-scout", "picks.md");
+  const lines = fs.existsSync(PK) ? fs.readFileSync(PK, "utf8").split("\n").filter((l) => l.startsWith("- ")) : [];
+  lines.push(`- ${today()} · ${d.topic || topicLabel || "niche"} · ${d.format}/${d.style} · ${d.title}`);
+  fs.writeFileSync(PK, `# Ideas the user picked (newest last, kept to 20 by the CLI)\n${lines.slice(-20).join("\n")}\n`);
+}
+
 /** Ask which idea to make; remember the pick for idea-scout; start `reelix <name>` with the answers filled in. */
 export async function pickAndStart(ideas, topicLabel) {
   if (!process.stdout.isTTY) process.exit(0);
   const pick = await p.select({ message: "Make one of these now?", options: [...ideas.map((d, i) => ({ value: i, label: `${i + 1}. ${d.title}`, hint: `${d.format} · ${d.score}/100` })), { value: -1, label: pc.dim("No, just keep the list") }] });
   if (p.isCancel(pick) || pick === -1) { p.outro("Ideas saved. Make one any time: reelix list-ideas"); process.exit(0); }
   const d = ideas[pick];
-  const PK = J(".claude", "agent-memory", "idea-scout", "picks.md");
-  const lines = fs.existsSync(PK) ? fs.readFileSync(PK, "utf8").split("\n").filter((l) => l.startsWith("- ")) : [];
-  lines.push(`- ${today()} · ${d.topic || topicLabel || "niche"} · ${d.format}/${d.style} · ${d.title}`);
-  fs.writeFileSync(PK, `# Ideas the user picked (newest last, kept to 20 by the CLI)\n${lines.slice(-20).join("\n")}\n`);
+  savePick(d, topicLabel);
   p.outro(`Starting ${pc.bold(d.name)}…`);
   const c = spawn(process.execPath, [J("cli", "reelix.mjs"), d.name, "--about", d.about, "--format", d.format, "--style", d.style], { stdio: "inherit" });
   c.on("close", (code) => process.exit(code));

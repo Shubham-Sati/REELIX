@@ -8,3 +8,4 @@
 - Timing (v4 S4_1): the balloon started half below the frame and was only whole at ~31 s, after "their balloon rose" (29.1 s) was spoken, with captions across it. Make the hero whole in frame (upper-middle, above y≈1200) by the time its key word is spoken, and render one still at that time in the build job before the full render.
 - Contrast particles (cool blue) must stay fully outside the subject/envelope.
 - Look: flat-shaded 3D looked plain next to painted FLUX shots; use lit materials, warm rim light and some texture so the 3D shot matches the set.
+- v36 pen-cap: pushing in on a small detail (pen's side hole) cut the windpipe beside it; remove the secondary object from that shot instead of half-cropping it.

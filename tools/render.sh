@@ -22,7 +22,7 @@ for m in $(grep -ohE 'models/(kenney|quaternius|kaykit|polypizza)/[A-Za-z0-9_./-
 done
 cd "$ROOT/templates/remotion"
 r() { npx remotion render src/index.ts Main "$VD/final.mp4" --props="$VD/project/timeline.json" --public-dir="$VD/assets" \
-  --codec=h264 --crf=18 --concurrency=$1 --gl=angle --log=error; }
+  --codec=h264 --crf=18 --concurrency=$1 --gl=angle --log=error --timeout=180000; }   # 6 Dec 2026: heavy 3D frames took >30 s on a busy 16 GB Mac (deer Lego, S8)
 # 3D scenes can run Chrome out of memory at 4 frames at once: retry with 2, then 1
 r 4 || { echo "render ran out of memory, retrying with 2 frames at a time"; r 2; } || { echo "retrying with 1 frame at a time"; r 1; }
 # loudness (4 Dec 2026): the mix came out at about -16.4 LUFS; YouTube Shorts and videos play at about -14. Two-pass loudnorm to

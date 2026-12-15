@@ -45,14 +45,18 @@ const items = [
   { id: "kokoro", group: "Voice", label: "Kokoro-82M voice model", repo: "mlx-community/Kokoro-82M-bf16", total: 0.39 * GB, dir: path.join(HF, "hub", "models--mlx-community--Kokoro-82M-bf16"),
     done: () => { const s = path.join(HF, "hub", "models--mlx-community--Kokoro-82M-bf16", "snapshots"); try { return fs.readdirSync(s).some((v) => exists(path.join(s, v, "kokoro-v1_0.safetensors"))); } catch { return false; } },
     cmd: () => snap(path.join(vv, "bin", "python"), "mlx-community/Kokoro-82M-bf16") },
-  // the two expressive voices (config/voices.json; approved 22 Nov 2026): about 13.5 GB together. --no-expressive skips them (videos then use Classic).
+  // the two expressive voices (config/voices.json; approved 22 Nov 2026): about 17.4 GB together. --no-expressive skips them (videos then use Classic).
   ...(EXPRESSIVE ? [
     { id: "chatterbox", group: "Voice", label: "Chatterbox multilingual v3 (Expressive A, MIT)", repo: "mlx-community/chatterbox-multilingual-v3", total: 5.1 * GB, dir: path.join(HF, "hub", "models--mlx-community--chatterbox-multilingual-v3"),
       done: () => { const s = path.join(HF, "hub", "models--mlx-community--chatterbox-multilingual-v3", "snapshots"); try { return fs.readdirSync(s).some((v) => fs.readdirSync(path.join(s, v)).some((f) => f.endsWith(".safetensors"))); } catch { return false; } },
       cmd: () => snap(path.join(vv, "bin", "python"), "mlx-community/chatterbox-multilingual-v3") },
     { id: "qwen-tts", group: "Voice", label: "Qwen3-TTS 1.7B VoiceDesign (Expressive B, Apache-2.0)", repo: "mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-bf16", total: 8.4 * GB, dir: path.join(HF, "hub", "models--mlx-community--Qwen3-TTS-12Hz-1.7B-VoiceDesign-bf16"),
       done: () => { const s = path.join(HF, "hub", "models--mlx-community--Qwen3-TTS-12Hz-1.7B-VoiceDesign-bf16", "snapshots"); try { return fs.readdirSync(s).some((v) => fs.readdirSync(path.join(s, v)).some((f) => f.endsWith(".safetensors"))); } catch { return false; } },
-      cmd: () => snap(path.join(vv, "bin", "python"), "mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-bf16") }] : []),
+      cmd: () => snap(path.join(vv, "bin", "python"), "mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-bf16") },
+    // 17a (8 Dec 2026): Qwen Base copies the one reference clip VoiceDesign makes per speaker, so the voice stays the same person
+    { id: "qwen-tts-base", group: "Voice", label: "Qwen3-TTS 1.7B Base (Expressive B voice copy, Apache-2.0)", repo: "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-bf16", total: 3.9 * GB, dir: path.join(HF, "hub", "models--mlx-community--Qwen3-TTS-12Hz-1.7B-Base-bf16"),
+      done: () => { const s = path.join(HF, "hub", "models--mlx-community--Qwen3-TTS-12Hz-1.7B-Base-bf16", "snapshots"); try { return fs.readdirSync(s).some((v) => fs.readdirSync(path.join(s, v)).some((f) => f.endsWith(".safetensors"))); } catch { return false; } },
+      cmd: () => snap(path.join(vv, "bin", "python"), "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-bf16") }] : []),
   { id: "whisper", group: "Captions", label: "whisper large-v3-turbo", url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin", total: 0.574 * GB, file: WHISPER,
     done: () => exists(WHISPER) && fs.statSync(WHISPER).size > 0.5 * GB,
     cmd: () => ["bash", ["-c", `mkdir -p "${path.dirname(WHISPER)}" && curl -L --fail -s -o "${WHISPER}.part" "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin" && mv "${WHISPER}.part" "${WHISPER}"`]], measure: () => (exists(WHISPER + ".part") ? fs.statSync(WHISPER + ".part").size : 0) },

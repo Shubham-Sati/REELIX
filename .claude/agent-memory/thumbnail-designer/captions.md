@@ -6,3 +6,10 @@
 - Mantis-shrimp short (toy3d, 90s): frame 4.5s (big stalked eyes close-up) beat 7s (small subject off-centre); the opening caption sits low over the clubs, so the headline goes in the clear top area.
 - Rocket-launch short (Apollo 12, toy3d): 3s frame has a scene tag and fog; 9s (rocket + flame, clear sky, no tag) is cleanest; 24s console frame has no subject.
 - Hoover Dam cooling short (toy3d): frame 24s (glowing hot concrete block stack, grey backdrop, empty lower third) beat 5s (thermometer + dam, busy) and 33s (ice chute, off-centre). Headline "125 YEARS TO COOL" from the hook number.
+- Chital-deer short (toy3d, 180s): frame 5s (close-up deer, big eyes, clear sky top for headline) beat 60s (island map, no subject).
+- Wright Flyer short (toy3d, 90s): frame 20s (Flyer beside a 747, size comparison, no tag, clear sky top) beat 9s (lone man) and 16s (stopwatch). Show the hook's comparison.
+- Essex whale short (toy3d, 120s): whale ramming ship (frame 2s) beats boats+island (4.5s, tag-free). The opening shot crossfades out ~3s, the "PACIFIC" tag stays until then; headline goes in the empty sea below.
+- Earth-core short (toy3d, 90s): frame 4s (Earth cutaway with glowing core, no tag, empty top/bottom) beat 2s (bare ball + 'SINCE 2010' tag) and 9s (zoomed core, no room).
+- Pen-cap-hole short (toy3d, 90s): frame 4.5s (cap stuck in see-through windpipe with lungs, tag-free, clear top) beat the 2s cap close-up (opening tag): the frame showing the stakes tells more than the object alone.
+- 747-lift short (toy3d, 90s): frame 11s (jet airborne with air puffs, tag-free, empty lower third) beat 1s (small jet, 'BOEING 747-8' tag) and 62s (gauge tag). Headline = hook number + question: "448 TONNES. HOW?"
+- Plug-pins short (toy3d, 90s): frame 10s (earth pin in sunglasses, tag-free) beat the 2s opening plug (tag) and cutaways; a 1-shot-per-2s contact sheet of final.mp4 (ffmpeg tile) finds such frames fast.

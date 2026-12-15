@@ -13,6 +13,7 @@ export type Scene = {
   component?: string;          // custom: file name in project/custom without .tsx
   clip?: string;               // clip: video file in assets (e.g. clips/s1_0.mp4)
   props?: Record<string, unknown>;
+  speed?: [number, number][];  // custom (Lego): speed plan [[seconds into the shot, speed], ...] from the storyboard (#23); absent = 1.0x
 };
 export type Word = { text: string; start: number; end: number };
 export type Sfx = { file: string; start: number; volume?: number };
@@ -20,6 +21,7 @@ export type FontName = "Montserrat" | "Anton" | "BebasNeue" | "Fraunces" | "Cave
 export type Timeline = {
   width: number; height: number; fps: number; title: string; accent: string; font?: FontName;
   scenes: Scene[]; voice: string; music: string | null; musicVolume?: number; captions: Word[]; durationSec: number;
+  musicDuck?: boolean;      // music dips under the voice, up in real pauses (new videos from 8 Dec 2026; older timelines: flat level as before)
   showCaptions?: boolean;   // draw the word captions on the video (brief.json captions; off unless asked for)
   sfx?: Sfx[];
   lines?: { speaker: string; start: number; end: number; text?: string }[];   // spoken lines (3D figures move their mouths on their own lines)

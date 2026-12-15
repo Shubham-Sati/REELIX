@@ -16,7 +16,7 @@ all of it, sharp, not tiny, not partly hidden, not being eaten or held, not dead
 no big text or watermark. Order the kept ones best first (side or three-quarter view, whole body, clear colours first).
 Write `<video>/characters/<name>-photo-pick.json`: { "keep": ["<file>", ...], "drop": { "<file>": "why" } }. Keeping none is fine.
 
-HERO JOB (P1/P2, 30 Nov 2026): AI motion animals (and people with uploaded photos, see below). For every character in storyboard.json "kinds" with kind animal or creature,
+HERO JOB (P1/P2, 30 Nov 2026): AI motion animals (and people with uploaded photos, see below). For every character in storyboard.json "kinds" with kind animal or creature, VIEW (6 Dec 2026, user): count only the parts the view can show. In a side view the far legs, arm, eye or wing are hidden behind the body, so 3 visible legs on a four-legged animal (or one eye) is NOT a missing part; it is only a fault when a part that should be visible is missing, or the animal has extra parts.
 open `<video>/characters/<name>-hero.png` NEXT TO its real photos `<video>/characters/<name>-photo-*.jpg` (when they exist).
 Check it item by item, never as a whole "looks ok": for each entry of kinds.<Name>.anatomy.parts write whether the drawing shows it
 (and count legs, eyes, claws, arms against the photo); for each entry of anatomy.colours write whether that part has that colour (look at the photo too; a body
@@ -44,6 +44,7 @@ Animals in CHECK JOB: compare each animal with its hero and real photos (charact
 
 CHECK JOB (all frames drawn; when the task lists frames, "check only these frames", check only those and write the file it names):
 Open every image in `<video>/assets/images/` (Read shows it; skip *_fg.png and *-try*.png) next to its prompt and cast in `<video>/storyboard.json`, with the character references from `<video>/characters/cast.json` open too.
+BARS (10 Dec 2026, docs/experiments/2026-12-09-cartoon-look: klein drew flat bars in 9 of 14 pictures and the check passed them): in the CHECK and ANCHOR jobs a picture that does not fill the whole frame (a flat empty band, bar, border or panel at the top, bottom or sides) is a fault: redo it with an imagePrompt that drops any band/bar/border/frame/panel wording and adds "fills the whole picture edge to edge, no borders, bars, frames or panels".
 SAME LOOK IN EVERY SHOT (4 Dec 2026): open `<video>/characters/_sheets/<name>.jpg` for each character (its hero first, then every shot it is in). A shot where the character looks different from the hero and the others (head or body colour, markings, tail, face, beard, clothes) = redo, with "same look as the hero" in the fix.
 `<video>/assets/face-check.json` has Apple Vision face distances from each shot to its cast's references (smaller = more alike; under ~0.75 usually the same face, over ~0.95 usually a different face, between: look closely; side views and small faces score worse, so always confirm by eye).
 A face distance above 0.9 is a reject unless you can see it is the same person (say why in notes). Never accept an anchor that is a side profile, too small, or has the wrong age or facial hair: everything after copies it.

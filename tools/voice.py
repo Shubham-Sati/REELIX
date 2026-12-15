@@ -5,7 +5,8 @@ Reads script.json (lines: speaker, emotion, delivery, text; voices map; voiceDes
 assets/voice.wav and writes assets/lines.json (start/end per line).
   classic     Kokoro-82M: one tone per voice; "emotion" only nudges the speed (as before 22 Nov 2026)
   chatterbox  Chatterbox multilingual v3 (MIT): copies a Kokoro sample of the speaker's voice and sets the emotion strength per line
-  qwen        Qwen3-TTS 1.7B VoiceDesign (Apache-2.0): designs the voice from script.json voiceDesign and follows the line's emotion + delivery
+  qwen        Qwen3-TTS 1.7B (Apache-2.0): VoiceDesign speaks one bright reference clip per speaker from script.json voiceDesign, then
+              Qwen3-TTS Base copies it on every line of that speaker (one locked voice; 17a, 8 Dec 2026)
 An expressive line that fails is made with classic instead, so the voice step never stops a video (docs/experiments/2026-11-22-emotional-voice)."""
 import json, os, re, sys, shutil, tempfile
 from common import CFG, ROOT, path, run, dur
@@ -22,8 +23,8 @@ SPEED = VC.get("speedByEmotion", {"neutral": 1.0})
 def speed_for(emotion): return round(min(PC.get("max", 1.3), max(PC.get("min", 0.85), FMT.get("base", 1.0) * SPEED.get(emotion, SPEED.get("neutral", 1.0)))), 3)
 EXAG = {"neutral": 0.4, "calm": 0.35, "whisper": 0.3, "warm": 0.5, "curious": 0.55, "sad": 0.5, "sarcastic": 0.6, "happy": 0.65, "playful": 0.75, "dramatic": 0.8, "excited": 0.85}
 ROLE_DESIGN = {   # qwen: a voice for each role when script.json has no voiceDesign for that speaker (synthetic voices only)
-    "narrator-male": "A warm, clear male storyteller in his thirties, neutral accent, friendly and confident.",
-    "narrator-female": "A warm, clear female storyteller in her thirties, neutral accent, friendly and confident.",
+    "narrator-male": "A bright, friendly male storyteller in his thirties, neutral accent, warm, clear and lively, full of energy, like a favourite YouTube narrator; never flat or sleepy.",
+    "narrator-female": "A bright, friendly female storyteller in her thirties, neutral accent, warm, clear and lively, full of energy, like a favourite YouTube narrator; never flat or sleepy.",
     "man-1": "A man in his thirties, neutral accent, natural and relaxed.", "man-2": "A man in his forties, deeper voice, calm.",
     "man-3": "A young man in his twenties, light and quick.", "woman-1": "A woman in her thirties, bright and kind.",
     "woman-2": "A woman in her twenties, soft and lively.", "girl": "A young girl about eight years old, bright, high and eager.",
@@ -45,6 +46,30 @@ def ref_for(voice):   # chatterbox copies a few seconds of the Kokoro voice (Apa
             tmp, raw = kokoro(REF_LINE, voice); run(["ffmpeg", "-y", "-v", "error", "-i", raw, "-ar", "24000", "-ac", "1", f]); shutil.rmtree(tmp)
         refs[voice] = f
     return refs[voice]
+
+# SAY (#22, 8 Dec 2026, the user: "Yes, add the fix"; docs/experiments/2026-12-08-say-names): script.json "say" maps a rare name to a
+# sounds-like spelling ("Annonay": "Ah-no-nay"), lowercase syllables with hyphens: capitals inside a word were read as letters
+# ("Dee-ELL" became "D.L."). Every engine speaks the spelling; the script text, lines.json and the captions keep the real name.
+SAY = {k: v for k, v in (S.get("say") or {}).items() if k.strip() and v.strip()}
+def say_it(text):
+    for name in sorted(SAY, key=len, reverse=True):   # longest first, so "Garcia-Castellanos" wins over "Castellanos"
+        text = re.sub(r"(?<![\w'])" + re.escape(name) + r"(?![\w'])", SAY[name], text)
+    return text
+
+# qwen (17a, 8 Dec 2026, the user picked version B: "perfect"; docs/experiments/2026-12-08-narrator-voice): VoiceDesign made a new
+# voice on every line, so one narrator sounded like several people. Now VoiceDesign speaks ONE bright reference clip per speaker
+# (its voiceDesign + an excited, warm invitation), and Qwen Base copies that clip on every line of that speaker. The feeling comes
+# from the words and the lively reference, not from per-line notes; beats and the per-emotion speed are not used for qwen.
+QWEN_REF_LINE = "Picture this: a quiet place, a tiny clue, and a group of people about to do something amazing. Want to know what happened next? Stay with me."
+qrefs = {}
+def qwen_ref(speaker, design):   # made once per video and speaker (assets/voice/ref_qwen_<speaker>.wav)
+    if speaker not in qrefs:
+        f = os.path.join(out_dir, "ref_qwen_" + re.sub(r"[^A-Za-z0-9]+", "_", speaker) + ".wav")
+        if not os.path.exists(f):
+            tmp, raw = tts(["--model", X["qwen"], "--text", QWEN_REF_LINE, "--instruct", f"{design} Emotion: excited and warm. Inviting the viewer into a great story. {PACE}"])
+            run(["ffmpeg", "-y", "-v", "error", "-i", raw, "-ar", "24000", "-ac", "1", f]); shutil.rmtree(tmp)
+        qrefs[speaker] = f
+    return qrefs[speaker]
 
 # BEATS (the user, 22 Nov 2026: not a feeling on every line): only a few "beat" lines keep their emotion and delivery; every other line is read
 # in the speaker's base tone (voiceDesign). Older scripts without "beat": the lines with a non-neutral emotion are the candidates.
@@ -69,21 +94,22 @@ for i, ln in enumerate(S["lines"]):
     role = S["voices"].get(ln["speaker"], "narrator-male")
     voice = V["voices"].get(role, role)
     text = re.sub(r"\[[^\]]*\]", "", ln["text"]).strip()
+    spoken = say_it(text)   # #22: rare names said as their sounds-like spelling; lines.json/captions keep the real spelling
     beat = i in BEATS
     emo = ln.get("emotion", "neutral") if beat else "neutral"; deliv = ln.get("delivery", "") if beat else ""; used = ENGINE
     spd = speed_for(ln.get("emotion", "neutral"))   # speed from the line's own emotion, even when it is not a beat
     try:
         if ENGINE == "chatterbox":   # it can stop at a colon or semicolon (22 Nov test dropped half a line): read them as commas
-            tmp, raw = tts(["--model", X["chatterbox"], "--text", re.sub(r"\s*[:;]\s*", ", ", text), "--ref_audio", ref_for(voice), "--ref_text", REF_LINE, "--exaggeration", str(EXAG.get(emo, 0.5))])
-        elif ENGINE == "qwen":
+            tmp, raw = tts(["--model", X["chatterbox"], "--text", re.sub(r"\s*[:;]\s*", ", ", spoken), "--ref_audio", ref_for(voice), "--ref_text", REF_LINE, "--exaggeration", str(EXAG.get(emo, 0.5))])
+        elif ENGINE == "qwen":   # 17a: Qwen Base copies the speaker's one bright reference clip, so every line is the same person
             design = (S.get("voiceDesign") or {}).get(ln["speaker"]) or ROLE_DESIGN.get(role, ROLE_DESIGN["narrator-male"])
-            how = f"Emotion: {emo}. {deliv}" if beat else "Read this line in your base tone: natural and conversational, no special emotion."
-            tmp, raw = tts(["--model", X["qwen"], "--text", text, "--instruct", f"{design} {how} {PACE}".strip()])
+            spd = 1.0   # no slow-down: the copied voice keeps its own lively pace (the per-emotion slow-down made a 150 s video 12% long)
+            tmp, raw = tts(["--model", X["qwenBase"], "--text", spoken, "--ref_audio", qwen_ref(ln["speaker"], design), "--ref_text", QWEN_REF_LINE])
         else:
             raise LookupError("classic")
     except (Exception, SystemExit) as e:   # common.run raises SystemExit on a failed command; a missing output wav is an IndexError
         if ENGINE != "classic": print(f"line {i+1}: {ENGINE} failed ({e}); using classic for this line", flush=True); fell += 1
-        used = "classic"; tmp, raw = kokoro(text, voice, spd)
+        used = "classic"; spd = speed_for(ln.get("emotion", "neutral")); tmp, raw = kokoro(spoken, voice, spd)
     wav = os.path.join(out_dir, f"line{i+1:02d}.wav")
     run(["ffmpeg", "-y", "-v", "error", "-i", raw, "-af",
          "silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,"
@@ -95,7 +121,7 @@ for i, ln in enumerate(S["lines"]):
     gap = 0.0 if nxt is None else (FMT.get("gapChange", 0.55) if nxt["speaker"] != ln["speaker"] else FMT.get("gapSame", 0.35)) + min(0.6, float(ln.get("pauseAfter") or 0))
     meta.append({"i": i, "speaker": ln["speaker"], "voice": voice, "engine": used, "emotion": emo, "speed": spd, "beat": beat, "text": text, "start": round(t, 3), "end": round(t + d, 3), "scene": ln.get("scene")})
     files.append((wav, gap)); t += d + gap
-    print(f"line {i+1}/{len(S['lines'])} {used} {voice} {emo}{' (beat)' if beat else ''} x{spd} {d:.1f}s", flush=True)
+    print(f"line {i+1}/{len(S['lines'])} {used} {voice} {emo}{' (beat)' if beat else ''} x{spd} {d:.1f}s" + (f" said: {spoken}" if spoken != text else ""), flush=True)
 lead = 0.3   # breath before the first word
 lst = os.path.join(out_dir, "concat.txt")
 sil = os.path.join(out_dir, "sil.wav")

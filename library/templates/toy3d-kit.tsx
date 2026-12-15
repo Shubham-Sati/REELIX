@@ -15,7 +15,7 @@
 //    machines) are Box with the default tiny bevel. Never flat shading. tools/smooth3d.py runs before every render.
 //  - People (Toy): breathe, blink and shift weight by themselves. Use expr (neutral joy laugh sad cry angry surprised fear),
 //    turn() for head-first turns, kfA() for moves with anticipation, jump() for jumps, crouch, sit (or <Seated>), child: true,
-//    lean (bends at the hips). Props in hands: AtHand / handWorld; on heads: AtHead; clothes over the body: Apron.
+//    lean (bends at the hips). Props in hands: AtHand / handWorld; on heads: AtHead; clothes over the body: Apron (aprons only). Waistcoat = spec.vest, double-breasted coat = spec.doubleBreasted: both printed on the torso; NEVER add your own Lathe/tube around the torso (it turns the body into a cylinder).
 //  - Effects: FireFX (glowing layered fire), Glow (soft halo), MoltenRibbon (molten glass / lava sheet).
 //  - Objects: everyday objects come from the model library first: <KitModel file=... h=... /> with a line from library/models/catalog.txt
 //    (1,572 CC0 models: trees, rocks, houses, city streets, shops, factories, cars, trucks, buses, trains, boats, bicycle, food, furniture,
@@ -26,10 +26,11 @@
 //    walk, gallop, eat, idle...) with <AnimatedModel>. Any other animal by body plan + spec: Quad, Bird, Fish, Turtle with ready specs in ANIMALS (dog cat horse cow pig
 //    elephant giraffe lion bear rabbit penguin owl parrot fish turtle); make a new one as a spec, never as loose shapes.
 //    Older hand-made ones: Sheep, Duck, Rooster.
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useContext, useEffect, useMemo, useState } from "react";
 import { AbsoluteFill, Easing, continueRender, delayRender, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
+import { ShotClock } from "../clock";   // #23 shot speed (templates/remotion/src/clock.ts): the copy runs from src/custom/
 import { MTLLoader } from "three/examples/jsm/loaders/MTLLoader.js";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { clone as skeletonClone } from "three/examples/jsm/utils/SkeletonUtils.js";
@@ -72,8 +73,12 @@ const softSky = (bg: string) => {
 };
 
 /* ------------------------------------------------------------------ time + motion helpers */
-/** Seconds since this shot started. */
-export const useShotTime = () => { const f = useCurrentFrame(); const { fps } = useVideoConfig(); return f / fps; };
+/** Seconds since this shot started, in STORY time: a shot with a storyboard "speed" (#23) plays faster or slower, so its story
+ *  time runs at that speed (slow 0.6x: 3 screen seconds show 1.8 story seconds; the duration prop is already in story seconds). */
+export const useShotTime = () => { const f = useCurrentFrame(); const { fps } = useVideoConfig(); return useContext(ShotClock).map(f / fps); };
+/** Screen seconds into the shot -> story seconds: to time a key moment to a spoken word in a shot with a speed (#23).
+ *  const at = useStoryAt(); kf(t, [[at(wordStart - start), 0], ...]). Without a speed it returns the same number. */
+export const useStoryAt = () => useContext(ShotClock).map;
 /** Keyframes: kf(t, [[0, 0], [1.2, 1], [2, 0.4]]) -> smooth (ease in-out) value between keys, held at the ends. */
 export function kf(t: number, keys: [number, number][], ease = Easing.inOut(Easing.cubic)): number {
   if (t <= keys[0][0]) return keys[0][1];
@@ -155,6 +160,8 @@ export type ToySpec = {
   build?: number;         // 0 slim .. 1 stocky
   skin: string; hair: string; hairStyle?: "short" | "ponytail" | "bald" | "wig" | "long";
   coat: string; shirt?: string; pants: string; shoes?: string;
+  vest?: string;          // waistcoat colour: printed onto the torso front like a toy's printed torso (never a separate tube)
+  doubleBreasted?: boolean; // two button rows + wide overlap panel on the coat front
   hat?: "none" | "tricorn" | "cap"; hatColor?: string;
   beard?: boolean; beardColor?: string; cheeks?: string;
   child?: boolean;        // child proportions: bigger head for the body, shorter legs
@@ -186,6 +193,17 @@ export function toyBody(spec: ToySpec) {
   const legH = (spec.child ? 0.56 : 0.62) * h * (spec.legs ?? 1), bodyH = 0.7 * h, headS = 0.36;
   const hip = 0.15 + 0.05 * b, waist = 0.125 + 0.09 * b, chest = 0.155 + 0.06 * b, sh = 0.175 + 0.05 * b, depth = 0.74;
   return { h, b, legH, bodyH, headS, hip, waist, chest, sh, depth, shoulderX: sh + 0.015, shoulderY: legH + bodyH - 0.08 };
+}
+/** The torso's side profile [[radius, y]] (coat surface). Clothes layers reuse it so they follow the body exactly. */
+export function torsoPts(B: ReturnType<typeof toyBody>): [number, number][] {
+  const { legH, bodyH, hip, waist, chest, sh } = B, y = (k: number) => legH + bodyH * k;
+  return [[hip * 1.04, legH - 0.02], [hip * 1.02, y(0.08)], [waist * 1.03, y(0.32)], [chest, y(0.6)], [chest * 1.01, y(0.76)], [sh * 0.93, y(0.88)], [sh * 0.72, y(0.95)], [0.085, y(0.99)], [0.055, y(1.0)], [0, y(1.0)]];
+}
+/** Part of the torso profile between body heights from..to (0..1), pushed out by `out` m: a printed-on layer. */
+export function torsoBand(B: ReturnType<typeof toyBody>, from: number, to: number, out = 0.004): [number, number][] {
+  const P = torsoPts(B).filter(([r]) => r > 0.06), curve = new THREE.SplineCurve(P.map(([r, y]) => new THREE.Vector2(r, y))).getPoints(60);
+  const y0 = B.legH + B.bodyH * from, y1 = B.legH + B.bodyH * to;
+  return curve.filter((v) => v.y >= y0 && v.y <= y1).map((v) => [v.x + out, v.y] as [number, number]);
 }
 /** A smooth body of revolution from a side profile [[radius, y], ...] (like a vase), squashed front-to-back by `depth`. */
 export const Lathe: React.FC<{ pts: [number, number][]; c: string; p?: [number, number, number]; depth?: number; seg?: number; phi?: [number, number]; side?: THREE.Side }> = ({ pts, c, p = [0, 0, 0], depth = 1, seg = 40, phi = [0, Math.PI * 2], side = THREE.FrontSide }) => {
@@ -414,7 +432,17 @@ export const Toy: React.FC<{ spec: ToySpec; pose?: Pose }> = ({ spec, pose = {} 
         <Lathe c={spec.pants} depth={depth} pts={[[0, legH - 0.07], [hip * 0.85, legH - 0.06], [hip, legH], [hip * 0.98, y(0.12)], [waist, y(0.2)]]} />
         {/* torso breathes: chest widens slightly */}
         <group position={[0, legH, 0]} scale={[1 + breath * 0.018, 1 + breath * 0.008, 1 + breath * 0.022]}><group position={[0, -legH, 0]}>
-          <Lathe c={spec.coat} depth={depth} pts={[[hip * 1.04, legH - 0.02], [hip * 1.02, y(0.08)], [waist * 1.03, y(0.32)], [chest, y(0.6)], [chest * 1.01, y(0.76)], [sh * 0.93, y(0.88)], [sh * 0.72, y(0.95)], [0.085, y(0.99)], [0.055, y(1.0)], [0, y(1.0)]]} />
+          <Lathe c={spec.coat} depth={depth} pts={torsoPts(B)} />
+          {/* clothes layers are PRINTED on the torso (toy-figure way): same profile, 4 mm out, front only, so the body shape never changes */}
+          {spec.vest ? <>
+            {[1, -1].map((s) => <Lathe key={"v" + s} c={spec.vest!} depth={depth} side={THREE.DoubleSide} phi={s > 0 ? [0.05, 1.25] : [-1.3, 1.25]} pts={torsoBand(B, 0.22, 0.84)} />)}
+            <Lathe c={spec.shirt || "#efe6d2"} depth={depth} side={THREE.DoubleSide} phi={[-0.12, 0.24]} pts={torsoBand(B, 0.62, 0.86, 0.003)} />
+            {[0.32, 0.44, 0.56].map((kk) => <Ball key={"vb" + kk} r={0.009} p={[0.035, y(kk), (kk < 0.45 ? waist * 1.03 : chest) * depth + 0.008]} c={darken(spec.vest!, 0.6)} />)}
+          </> : null}
+          {spec.doubleBreasted ? <>
+            <Lathe c={darken(spec.coat, 0.9)} depth={depth} side={THREE.DoubleSide} phi={[-0.55, 0.85]} pts={torsoBand(B, 0.22, 0.8, 0.005)} />
+            {[1, -1].flatMap((s) => [0.34, 0.48, 0.62].map((kk) => <Ball key={"db" + s + kk} r={0.012} p={[s * 0.06, y(kk), (kk < 0.45 ? waist * 1.03 : chest) * depth + 0.006]} c="#c9a24a" />))}
+          </> : null}
           {/* coat hem: a short flared skirt that swings when walking */}
           <group position={[0, legH + 0.01, 0]} rotation={[sway, 0, roll * -0.6]}><Lathe c={darken(spec.coat, 0.93)} depth={depth} side={THREE.DoubleSide} pts={[[hip * 1.06, 0.03], [hip * 1.12, -0.04], [hip * 1.2, -0.11]]} /></group>
           {/* V5: clean coat front: a soft placket line (no oval patch) */}

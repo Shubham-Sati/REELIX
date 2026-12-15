@@ -4,6 +4,7 @@ import { loadFontFamily } from "./fonts";
 import { Kinetic } from "./Kinetic";
 import { Parallax } from "./Parallax";
 import { custom } from "./custom";
+import { ShotClock, clockFor } from "./clock";
 
 let fontFamily = loadFontFamily("Montserrat");
 const FADE = 0.15; // seconds of cross-fade between scenes (was 0.45: two different subjects showed as a double exposure, lyrebird test 4 Dec 2026)
@@ -13,6 +14,7 @@ const SceneView: React.FC<{ s: Scene; fps: number; isFirst: boolean; isLast: boo
   const f = useCurrentFrame();
   const total = Math.round((s.duration + FADE) * fps);
   const C = s.engine === "custom" && s.component ? custom[s.component] : undefined;
+  const clock = C ? clockFor(s.speed, s.duration + FADE) : null;   // #23: Lego speed; duration prop = story seconds the shot shows
   const p = interpolate(f, [0, total], [0, 1], { extrapolateRight: "clamp", easing: Easing.inOut(Easing.sin) });
   const moves: Record<Motion, [number, number, number]> = {
     "zoom-in": [1.05 + 0.15 * p, 0, 0], "zoom-out": [1.22 - 0.15 * p, 0, 0],
@@ -27,7 +29,8 @@ const SceneView: React.FC<{ s: Scene; fps: number; isFirst: boolean; isLast: boo
   );
   return (
     <AbsoluteFill style={{ opacity, overflow: "hidden" }}>
-      {C ? <C {...(s.props || {})} accent={accent} font={fontFamily} duration={s.duration} image={s.image} start={s.start} lines={lines || []} />
+      {C ? (clock ? <ShotClock.Provider value={clock}><C {...(s.props || {})} accent={accent} font={fontFamily} duration={clock.map(s.duration)} image={s.image} start={s.start} lines={lines || []} /></ShotClock.Provider>
+          : <C {...(s.props || {})} accent={accent} font={fontFamily} duration={s.duration} image={s.image} start={s.start} lines={lines || []} />)
         : s.engine === "custom" ? <AbsoluteFill style={{ background: `linear-gradient(180deg, #1d2333, ${accent}55)` }} />
         : s.engine === "clip" && s.clip ? <OffthreadVideo src={staticFile(s.clip)} muted style={{ width: "100%", height: "100%", objectFit: "cover" }} />
         : s.engine === "kinetic" ? <Kinetic s={s} accent={accent} font={fontFamily} />
@@ -85,8 +88,31 @@ const Captions: React.FC<{ words: Word[]; accent: string }> = ({ words, accent }
   );
 };
 
+/** Music ducking (roadmap #18, 8 Dec 2026): the music sits a little lower while someone speaks and comes back up in real
+ *  pauses (and before the first / after the last line). Lines closer than minGap count as one block, so the music does not
+ *  bob between sentences. Levels are x the timeline's musicVolume; down/up = seconds to dip before speech / rise after it.
+ *  docs/experiments/2026-12-08-music-ducking */
+const DUCK = { under: 0.75, open: 1.35, minGap: 0.8, down: 0.25, up: 0.5 };
+const speechBlocks = (lines: Timeline["lines"] = []): [number, number][] => {
+  const b: [number, number][] = [];
+  for (const l of [...lines].sort((x, y) => x.start - y.start)) {
+    const last = b[b.length - 1];
+    if (last && l.start - last[1] < DUCK.minGap) last[1] = Math.max(last[1], l.end); else b.push([l.start, l.end]);
+  }
+  return b;
+};
+const duckAt = (sec: number, blocks: [number, number][]) => {
+  let w = 0;   // 0 = open (pause), 1 = under the voice
+  for (const [s, e] of blocks) {
+    if (sec < s - DUCK.down || sec > e + DUCK.up) continue;
+    w = Math.max(w, sec < s ? (sec - (s - DUCK.down)) / DUCK.down : sec > e ? 1 - (sec - e) / DUCK.up : 1);
+  }
+  return DUCK.open + (DUCK.under - DUCK.open) * w;
+};
+
 export const Main: React.FC<Timeline> = (t) => {
   const f = useCurrentFrame(); const { fps, durationInFrames } = useVideoConfig();
+  const blocks = t.musicDuck ? speechBlocks(t.lines) : [];
   fontFamily = loadFontFamily(t.font);
   return (
     <AbsoluteFill style={{ background: "#000" }}>
@@ -105,7 +131,7 @@ export const Main: React.FC<Timeline> = (t) => {
         <Sequence key={"sfx" + i} from={Math.max(0, Math.round(x.start * fps))}><Audio src={staticFile(x.file)} volume={x.volume ?? 0.5} /></Sequence>
       ))}
       {t.voice ? <Audio src={staticFile(t.voice)} /> : null}
-      {t.music ? <Audio src={staticFile(t.music)} volume={(fr) => interpolate(fr, [0, fps, durationInFrames - 2 * fps, durationInFrames], [0, t.musicVolume ?? 0.16, t.musicVolume ?? 0.16, 0], { extrapolateRight: "clamp" })} /> : null}
+      {t.music ? <Audio src={staticFile(t.music)} volume={(fr) => interpolate(fr, [0, fps, durationInFrames - 2 * fps, durationInFrames], [0, t.musicVolume ?? 0.16, t.musicVolume ?? 0.16, 0], { extrapolateRight: "clamp" }) * (blocks.length ? duckAt(fr / fps, blocks) : 1)} /> : null}
     </AbsoluteFill>
   );
 };

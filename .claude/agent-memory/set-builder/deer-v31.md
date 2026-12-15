@@ -31,3 +31,30 @@ sea cutaway), SeaIsland, IslandTint (per-island map colours via landGeo) + ISLET
 - Herd of 30 library chitals (each its own skeleton clone + spots) renders fine; pop them in waves with a group scale, never by changing h
   (h rebuilds the rig every frame). Camera x offset from the look x slides near subjects sideways in 9:16 (boat ecologist cut): keep pos x = look x.
 - Splash droplets near a waterline camera read as eggs above r ~0.04; a white translucent foam dome turned grey: droplets + rings only.
+
+Batch 3 (S5_5-S7_1, 6 Dec 2026): kit adds IslandOutline, Stick, Stump, TwoLeaf (bite 0..1), BrowseShrub (line = eaten below) + HeightPole +
+BrowseLine, DashRect, ForestBlock/FOREST_BLOCK (cutaway, fall/sink/wob per tree), TEACHERS + SchoolDesk + Classroom + SchoolTake (V-fed),
+MapGlobe/globeP (LAND bent onto a sphere), SatTile (island panel, brown blobs behind a scan line); prop toy-satellite copied.
+- Deer bones in Idle: +x on Neck1/Neck2/Head RAISES the head (nose to the sky), -x lowers it. Eating clip (h 1.3): the nose hangs ~0.72 m
+  ahead at ~0.35 m high for clip time 0.5-2.2 s, touches the ground ~2.9 s: put the bitten seedling there and drive t2 to stay in that window.
+- Neck stretched straight up puts the mouth above the chest, not ahead: a browsed shrub must stand ~0.35 m in front of the deer origin.
+- MapGlobe: big Natural Earth polygons sink into the sphere unless tessellated (TessellateModifier edge 0.25) before bending. Look NORTH
+  from orbit (missing China hides past the limb in fog); a southward view shows the missing Sumatra/Malaysia.
+- 9:16 side-by-side comparison (two 2.1 m plots): camera ~12 m; scale the classroom 0.7 so teachers read; trees that fall sideways leave
+  the frame, so topple them toward the camera (rotation x) or back-right in a cutaway.
+
+Batch 4 (S7_2-S9_1, 6 Dec 2026): shots use the kit's batch-4 pieces (satTileIsland, Elephant/ELEPHANT, FernFloor, BigFern eaten[], BroadLeaf,
+Hoofprint); S7_5 has trunkTip() (world tip of the Elephant trunk, so a branch/twig follows it), S9_1 an open law book + golden dome.
+- A skink seen head-on is a dot: turn it ~0.7 rad side-on to the camera and use len 0.18 at ~0.7 m. A log along z seen from +z is a potato:
+  run it along x. Two flat tiles/islands/plots side by side in 9:16 always come out cut first: span <= 0.4 x camera distance.
+- A stripped bush at the deer's mouth hides her face: keep it short (H ~0.8, leaves above the line only up to ~0.15 m above the nose).
+- still.sh "Timeout rendering the component initially" with FernFloor n 110 + Chital: drop n to 70 (it rendered then).
+
+Batch 5 (S9_2-S10_4, 6 Dec 2026): kit adds LawBook (flip = leaves turning right->front->left, bookPage(u,v) point on the right page),
+TinyHerd (instanced deer: 430 render in seconds) + ovalSpots + RossIsle (aerial), FodderPile, Stubble, GrassField (instanced blades),
+SalTree, SunFlecks, MainlandGlade, SplitPlots(warm, cool); _take_law.tsx GovTake (S9_2 tail -> S9_3); props push-lawnmower, rubber-stamp,
+domed-government-building, wicker-basket.
+- Big flat faces on the kit Box (book pages) shade brown at the bottom: lay a planeGeometry over the face.
+- Tiger pose.s scales the Quad but not its stripe rings (they float above): scale a wrapping group instead.
+- A shrug with a basket in one hand turns the basket sideways with the forearm: put the prop down first and shrug with both arms.
+- Turning only the neck bones toward the camera barely shows on a side-on deer: also turn the body rotY ~0.45.

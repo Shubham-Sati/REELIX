@@ -5,7 +5,9 @@ export const J = (...p) => path.join(ROOT, ...p);
 export const slug = (s) => String(s).toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 export const today = () => new Date().toISOString().slice(0, 10);
 export const readJson = (p, d = null) => { try { return JSON.parse(fs.readFileSync(p, "utf8")); } catch { return d; } };
-export const fmtDur = (s) => { s = Math.max(0, Math.round(s)); const m = Math.floor(s / 60); return m ? `${m}m ${String(s % 60).padStart(2, "0")}s` : `${s}s`; };
+// Hours from 60 minutes up (7 Dec 2026): "5h 22m" instead of "322m 17s". FE-Reelix server/runs.js reads "Xh Ym" too.
+export const fmtDur = (s) => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60);
+  return h ? `${h}h ${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}m` : m ? `${m}m ${String(s % 60).padStart(2, "0")}s` : `${s}s`; };
 /** The Claude Code CLI: PATH, the usual install spots, or the copy inside the Claude desktop app (newest). */
 export function findClaude() {
   const c = (process.env.PATH || "").split(path.delimiter).map((d) => path.join(d, "claude"));
@@ -73,6 +75,13 @@ export function agentModels(name) {
 }
 /** Text that means "this model can't run now, try the next one". */
 export const LIMIT_RE = /hit your [\w -]*limit|usage limit|rate limit|rate_limit|overloaded|\b529\b|model (is )?(not available|unavailable)|not_found_error.*model|requires usage credits|switch to another model/i;
+
+/** Text that means Claude Code could not reach Anthropic for a moment (network down, Wi-Fi waking up after a limit wait;
+ *  "couldn't reach Anthropic to load your organization's settings (could not connect)", 23 Nov 2026). Only counted when the
+ *  Claude run itself failed, so an agent that merely writes about a failed web fetch is not retried. */
+export const NET_RE = /couldn't reach Anthropic|could not connect|unable to connect to (the )?API|connection error|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|ENETUNREACH|fetch failed|socket hang up|getaddrinfo/i;
+/** Minutes to wait before each retry of the same model after a network error (5 retries, ~33 min in all). */
+export const NET_WAITS_MIN = [1, 2, 5, 10, 15];
 
 /** When a usage limit says when it ends ("You've hit your 5-hour limit · resets 1:30am (Asia/Calcutta)"), how long to wait.
  *  Reads the LAST such line in `text`. Returns { ms, at: "1:30am" } for the next time the clock shows that time, or null when

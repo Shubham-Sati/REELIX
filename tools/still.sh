@@ -20,5 +20,12 @@ for m in $(grep -ohE 'models/(kenney|quaternius|kaykit|polypizza)/[A-Za-z0-9_./-
   [ -d "$(dirname "$src")/Textures" ] && cp -R "$(dirname "$src")/Textures" "$VD/assets/$(dirname "$m")/"
 done
 cd "$ROOT/templates/remotion"
+T0=$(date +%s)
 npx remotion still src/index.ts Main "$OUT" --props="$VD/project/timeline.json" --public-dir="$VD/assets" --frame="$FRAME" --gl=angle --log=error
+DT=$(( $(date +%s) - T0 ))
 echo "$OUT"
+# render speed (6 Dec 2026, deer Lego video: fern floors of ~100,000 small balls took 110-144 s per frame and the render failed).
+# One still includes about 5-8 s of start-up; a frame that needs more than 20 s will make the full render time out.
+echo "render time: ${DT}s"
+[ "$DT" -gt 20 ] && echo "TOO SLOW (${DT}s): this frame is too heavy for the full render. Make it cheaper without changing the look (set-builder SPEED rule)."
+exit 0

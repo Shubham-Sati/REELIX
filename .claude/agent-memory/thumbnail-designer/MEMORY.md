@@ -8,3 +8,4 @@ Lessons from earlier videos. Add 1-3 short, specific lessons after each video; k
 - Transformer-oil short (toy3d): frame 2.6s (lineman + bucket + transformer, empty floor below) beat 7.0s (flame on oil beaker: strong but no story). Pick the frame that shows the hook's conflict with open space.
 - Long 16:9 documentary (aimotion, pictures true): FLUX prompt with one boy/raft hero, empty sea on the left for headline. Keep YouTube title <=60 chars (count it); put the question-style title in a shorter form.
 - Captions/labels in the still: see captions.md (read before picking the thumbnail frame)
+- Bombardier beetle short (toy3d, 90s): frame 38s (beetle blasting an ant, tag-free, empty lower third) beat 40s (x-ray cutaway, no action). A 3s-interval contact sheet found it fast.

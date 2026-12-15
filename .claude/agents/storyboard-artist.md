@@ -19,7 +19,7 @@ Write `<video>/storyboard.json`:
   "anchors": { "<Name>": { "scene": 1, "shot": 2, "position": 1, "of": 1 } },   // shot = 0-based index in that scene's shots list (same as file names s<scene>_<shot>)
   "musicPrompt": "instrumental music description: genre, instruments, mood, bpm",
   "scenes": [ { "id": 1, "label": "SHORT KICKER e.g. FRANCE · 1782 (or empty)",
-     "shots": [ { "imagePrompt": "what is in frame, composition for the format (subject in the middle band, room top for labels and bottom for captions, both formats)", "motion": "zoom-in|zoom-out|pan-left|pan-right|pan-up|pan-down", "seed": 11,
+     "shots": [ { "imagePrompt": "what is in frame, composition for the format: the picture fills the whole frame edge to edge; subject in the middle, top and bottom show only simple background (sky, water, floor) where labels and captions go; never write band, bar, border, frame, panel or strip in a prompt (picture models draw them as flat bars, 9 Dec 2026)", "motion": "zoom-in|zoom-out|pan-left|pan-right|pan-up|pan-down", "seed": 11,
         "visualType": "hero|diagram|comparison|map|numberCard|scale|character (see VISUAL TYPE)", "subject": "one item from entities: what this shot shows",
         "cast": ["<Name>", "..."], "layout": "for 2+ characters: who stands where, left to right, e.g. Joseph left, Etienne right",
         "engine": "image|parallax|kinetic|custom", "text": "kinetic only: 2-5 word headline", "sub": "kinetic only: small line", "brief3d": "custom only: what the 3D/animated scene shows" } ] } ] }
@@ -89,12 +89,14 @@ Looks (brief.json "look"): use brief.lookStyle as the base of "styleLine" word f
   the bus, the rocket) can take its shape from the model library: grep library/models/catalog.txt and list the file, e.g.
   "objects": ["models/kenney/car-kit/sedan.glb"]. The pipeline renders it once and klein copies its shape, parts and colours (each picture
   with a reference takes ~110 s instead of ~42 s, so only for objects that matter to the story; the reference is copied closely, so pick a model that already looks right).
-- "speed": how fast that shot PLAYS (AI motion V4). Leave it out for normal shots: they play at normal speed (1.0x, approved 26 Nov 2026).
+- "speed": how fast that shot PLAYS (AI motion V4; Lego 3D too since 8 Dec 2026, roadmap #23: the whole shot, cast, camera and props, runs at that speed). Leave it out for normal shots: they play at normal speed (1.0x, approved 26 Nov 2026).
   Use "hurry" (1.25x: running, chasing, rushing, a fast moment the script asks for), "slow" (0.6x: one short emotional or impact beat
   only, when the script asks for it), or your own ramp as [[seconds into the shot, speed], ...] e.g. [[0, 1.25], [0.8, 1.25], [1.7, 1.0]]
   (runs in, then slows to a walk). Normal is the default: never make a shot slow unless the story asks for slow.
   Rules: at most one or two slow shots in a Short, never in the first 2 s (the hook), and write the motionPrompt to match
   (fast shots: "sprints quickly", "rushes past"; slow shots: "slowly", "gently").
+  Lego: never give a speed to a shot where someone talks on screen (the mouth would not match the voice); write the "action" as the
+  whole story moment the shot shows (a slow 3 s shot shows about 1.8 s of story in slow motion, a hurry 3 s shot about 3.75 s).
 - "keepLight": true only when the light is MEANT to change in that shot (fire flares up, lamp goes out, sunrise); the colour tool then leaves it alone. Shots of one place and time are colour-matched to each other.
 - engine: "image" or "parallax" for picture shots (the clip replaces it when the shot moves). Code-drawn shots from VISUAL TYPE:
   "kinetic" for a numberCard, "custom" (with brief3d) for a map, diagram or chart-like comparison; these are never sent to Wan.

@@ -24,7 +24,8 @@ const bail = (v) => { if (p.isCancel(v)) { p.cancel("Cancelled. Nothing was star
 const looksFor = (style, dim) => Object.entries(LOOKS).filter(([k, l]) => !k.startsWith("_") && !l.planned && l.dim === dim && (l.styles || ["explainer", "animated"]).includes(style))
   .sort(([, x], [, y]) => (y.best === style ? 1 : 0) - (x.best === style ? 1 : 0));   // the look made for this style is offered first
 const dimsFor = (style) => Object.entries(LOOKS._dims).filter(([k]) => looksFor(style, k).length);
-let TOTAL = 6;
+// 5 questions (fix 7 Dec 2026): length is part 2 of question 2 and 2D/3D part 2 of question 3, so the count never jumps from "of 6" to "of 5"
+const TOTAL = 5;
 const step = (n, text) => p.log.step(`${pc.dim(`Question ${n} of ${TOTAL}`)}  ${pc.bold(text)}`);
 const rec = (l) => `${l} ${pc.green("(recommended)")}`;
 const BACK = "__back"; const back = { value: BACK, label: pc.yellow("← Back to the previous question"), hint: "change your last answer" };
@@ -55,7 +56,7 @@ A.dim = A.look ? LOOKS[A.look]?.dim : undefined;
 const Q = [
   async () => { step(1, "What should this video be about?"); const v = bail(await p.text({ message: " ", placeholder: "e.g. How the hot air balloon was invented", initialValue: A.about, validate: (x) => (String(x || "").trim().length < 5 ? "Write a sentence about the video" : undefined) })); A.about = v.trim(); },
   async () => { step(2, "Is this a video or a short?"); const v = bail(await p.select({ message: " ", initialValue: A.format || "video", options: [
-    { value: "video", label: rec("Video"), hint: "16:9 landscape, minutes long (YouTube)" }, { value: "short", label: "Short", hint: "9:16 vertical, under 60 s (Shorts, Reels)" }, back] })); if (v === BACK) return BACK; A.format = v;
+    { value: "video", label: rec("Video"), hint: "16:9 landscape, minutes long (YouTube)" }, { value: "short", label: "Short", hint: "9:16 vertical, 30 s to 3 min (Shorts, Reels)" }, back] })); if (v === BACK) return BACK; A.format = v;
     // then how long it should be: a short picks seconds, a video picks minutes. Back here returns to "video or short?"
     const LS = FORMATS[v]?.lengths || {};
     if (!Object.keys(LS).length) { A.length = undefined; return; }
@@ -68,25 +69,24 @@ const Q = [
     { value: "explainer", label: rec("Explainer / Tutorial"), hint: "narrator teaches with clear diagrams and labels" },
     { value: "animated", label: "Animated / Motion Graphics", hint: "cinematic animated scenes, kinetic text" }, back] })); if (v === BACK) return BACK; A.style = v; },
   async () => {   // only the dimensions this style can use; if it has just one, take it and move on
-    const dims = dimsFor(A.style); TOTAL = dims.length > 1 ? 6 : 5;
+    const dims = dimsFor(A.style);
     if (dims.length < 2) { if (A.dim !== dims[0][0]) A.look = undefined; A.dim = dims[0][0]; return; }
-    step(4, "2D or 3D?"); const v = bail(await p.select({ message: " ", initialValue: dims.some(([k]) => k === A.dim) ? A.dim : dims[0][0], options: [
+    p.log.step(`${pc.dim(`Question 3 of ${TOTAL}, part 2`)}  ${pc.bold("2D or 3D?")}`); const v = bail(await p.select({ message: " ", initialValue: dims.some(([k]) => k === A.dim) ? A.dim : dims[0][0], options: [
       ...dims.map(([k, d], i) => ({ value: k, label: i === 0 ? rec(d.label) : d.label, hint: d.hint })), back] })); if (v === BACK) return BACK;
     if (v !== A.dim) A.look = undefined; A.dim = v; },
-  async () => { const opts = looksFor(A.style, A.dim); step(TOTAL - 1, "Which look?");
+  async () => { const opts = looksFor(A.style, A.dim); step(4, "Which look?");
     const v = bail(await p.select({ message: " ", initialValue: opts.some(([k]) => k === A.look) ? A.look : opts[0][0], options: [
     ...opts.map(([k, l], i) => ({ value: k, label: i === 0 ? rec(l.label) : l.label, hint: l.hint })), back] })); if (v === BACK) return BACK; A.look = v; },
-  async () => { step(TOTAL, "Which voice?"); p.log.message(pc.dim("Listen to each in FE-Reelix (create dialog, Voice step) or library/voices/samples/."));
+  async () => { step(5, "Which voice?"); p.log.message(pc.dim("Listen to each in FE-Reelix (create dialog, Voice step) or library/voices/samples/."));
     const v = bail(await p.select({ message: " ", initialValue: A.voice || VOICES.default, options: [
     ...Object.entries(VOICES.engines).map(([k, e]) => ({ value: k, label: k === VOICES.default ? rec(e.label) : e.label, hint: e.hint })), back] })); if (v === BACK) return BACK; A.voice = v; },
 ];
 if (!A.voice && a.includes("--yes")) A.voice = VOICES.default;   // flag-only commands: the default voice
 if (!A.look && A.about && A.format && A.style && a.includes("--yes")) { A.look = looksFor(A.style, dimsFor(A.style)[0][0])[0][0]; A.dim = LOOKS[A.look].dim; }   // flag-only commands: the first look this style can use
 // ask only from the first unanswered question (e.g. a picked idea already has about/format/style: just ask the look)
-if (A.style) TOTAL = dimsFor(A.style).length > 1 ? 6 : 5;   // flag-only runs: show the right question count
 const first = [A.about, A.format, A.style, A.dim, A.look, A.voice].findIndex((x) => !x);
 if (first >= 0) for (let i = first; i < Q.length;) { i = (await Q[i]()) === BACK ? Math.max(0, i - 1) : i + 1; }
-else { const Ls = [["What should this video be about?", A.about], ["Is this a video or a short?", `${A.format === "short" ? "Short · 9:16 vertical" : "Video · 16:9"} · ${(lengthFor(A.format, A.length) || lengthFor(A.format)).label}`], ["What style?", A.style === "animated" ? "Animated / Motion Graphics" : "Explainer / Tutorial"], ...(TOTAL > 5 ? [["2D or 3D?", LOOKS._dims[A.dim]?.label]] : []), ["Which look?", LOOKS[A.look]?.label || A.look], ["Which voice?", VOICES.engines[A.voice]?.label || A.voice]];
+else { const Ls = [["What should this video be about?", A.about], ["Is this a video or a short?", `${A.format === "short" ? "Short · 9:16 vertical" : "Video · 16:9"} · ${(lengthFor(A.format, A.length) || lengthFor(A.format)).label}`], ["What style?", `${A.style === "animated" ? "Animated / Motion Graphics" : "Explainer / Tutorial"}${dimsFor(A.style).length > 1 ? ` · ${LOOKS._dims[A.dim]?.label}` : ""}`], ["Which look?", LOOKS[A.look]?.label || A.look], ["Which voice?", VOICES.engines[A.voice]?.label || A.voice]];
   p.log.message(pc.dim(`Captions on the video: ${A.captions ? "on" : "off"}${A.captions ? "" : " (add --captions to show them)"}`));
   p.log.message(pc.dim(`Background music: ${A.music ? "on (add --no-music to leave it out)" : "off"}`));
   Ls.forEach(([q, v], i) => p.log.step(`${pc.dim(`Question ${i + 1} of ${Ls.length}`)}  ${pc.bold(q)}\n${v}`)); }

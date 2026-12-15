@@ -27,7 +27,8 @@
   "expressive": {
    "chatterbox": "mlx-community/chatterbox-multilingual-v3",
    "qwen": "mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-bf16",
-   "_about": "config/voices.json lists the choices. chatterbox copies a Kokoro sample of the speaker's voice; qwen designs the voice from script.json voiceDesign."
+   "qwenBase": "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-bf16",
+   "_about": "config/voices.json lists the choices. chatterbox copies a Kokoro sample of the speaker's voice; qwen designs one reference clip per speaker from script.json voiceDesign (qwen) and copies it on every line (qwenBase)."
   }
  },
  "captions": {
