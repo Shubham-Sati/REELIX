@@ -9,3 +9,5 @@ Lessons from earlier videos. Add 1-3 short, specific lessons after each video; k
 - Long 16:9 documentary (aimotion, pictures true): FLUX prompt with one boy/raft hero, empty sea on the left for headline. Keep YouTube title <=60 chars (count it); put the question-style title in a shorter form.
 - Captions/labels in the still: see captions.md (read before picking the thumbnail frame)
 - Bombardier beetle short (toy3d, 90s): frame 38s (beetle blasting an ant, tag-free, empty lower third) beat 40s (x-ray cutaway, no action). A 3s-interval contact sheet found it fast.
+- Fridge-heat short (toy3d, 90s): frame 64s (orange back coils + heat balls + plug, tag-free, empty lower third) beat the tagged 50s frame and the cutaways; confirm with still.sh, its time can differ a little from a final.mp4 contact sheet.
+- Gecko short (toy3d, 90s): frame 54s (gecko climbing wall, tag-free, open space) beat 48s (Nia hanging, gecko tiny). still.sh times can differ from a contact sheet by several seconds: check 3 stills side by side.

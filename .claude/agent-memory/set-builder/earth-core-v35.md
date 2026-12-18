@@ -31,3 +31,9 @@ Batch 3 (S5_2-S6_4): shot times = pipeline buildTimeline (cue word - 0.1 s, then
 start well after its cue (S5_5 "marble" began 1.4 s late); recompute them instead of trusting the cue word.
 - A full-body Toy at 45% frame height needs the camera ~3.8-4 m away (fov 40); 4.6-4.9 m gave ~30%. Kit WaveCrest on a globe reads as blue
   teardrops: wrap it in a group scaled [1.5, 0.55, 1.1]. Put a pin/stripe where it ends in view: offset spins by angle(duration).
+
+## v2 (2026-12-10 earths-core-is-going-backwards)
+- A lead/lag idea (core ahead of or behind the surface) needs two thick radial hands from the centre with the arc BETWEEN them; a tiny rim pin plus arrow is unreadable on a phone. Fill ~90% of the frame width.
+- Map dives (S3_3): stop while a known landmark (S. America tip) is still in frame; end-of-dive plain sea reads as nothing.
+- Storyboard numberCards describing an action (marble rolling, dots popping) must be built as custom scenes, not left as an engine kinetic card.
+- Falling-object shots: keep the object visible until the flash (slow the lowering to land just before "Boom"); pull the camera back so rig legs stay in frame.

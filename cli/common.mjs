@@ -51,15 +51,15 @@ export function lengthFor(format, input) {
   return { key: "custom", sec, label: `About ${+(sec / 60).toFixed(1)} minutes` };
 }
 /** Create videos/<date>-<slug>/brief.json. Returns the folder.
- *  length: see lengthFor() above (a preset, or for a video its own length). captions: draw word captions on the video (default off). */
-export function newVideo(name, about, format, style, look = "painted", length = "standard", captions = false, music = true, voice = undefined) {
+ *  length: see lengthFor() above (a preset, or for a video its own length). captions: draw word captions on the video (default off). clips: how many clips to cut from the finished video (0 = none, the default). */
+export function newVideo(name, about, format, style, look = "painted", length = "standard", captions = false, music = true, voice = undefined, clips = 0, hindiAudio = true) {
   const F = readJson(J("config", "formats.json"));
   const dir = J("videos", `${today()}-${slug(name)}`);
   fs.mkdirSync(path.join(dir, "logs"), { recursive: true });
   const f = F[format];
   const len = lengthFor(format, length) || lengthFor(format);   // a length that is not understood falls back to the default one
   const brief = { name: slug(name), title: name.replace(/-/g, " "), about, format, style, styleLabel: F.styles[style].label,
-    width: f.width, height: f.height, fps: f.fps, imageW: f.imageW, imageH: f.imageH, targetSec: len.sec, length: len.key, lengthLabel: len.label, captions: captions === true, music: music !== false, voiceEngine: voice || readJson(J("config", "voices.json"))?.default || "classic",
+    width: f.width, height: f.height, fps: f.fps, imageW: f.imageW, imageH: f.imageH, targetSec: len.sec, length: len.key, lengthLabel: len.label, captions: captions === true, music: music !== false, clips: Math.max(0, Math.floor(Number(clips) || 0)), hindiAudio: hindiAudio !== false, voiceEngine: voice || readJson(J("config", "voices.json"))?.default || "classic",
     imageStyle: F.styles[style].imageStyle, look, lookLabel: readJson(J("config", "looks.json"))[look]?.label || look,
     lookStyle: readJson(J("config", "looks.json"))[look]?.styleLock || "", pictures: readJson(J("config", "looks.json"))[look]?.pictures !== false,
     imageModel: readJson(J("config", "looks.json"))[look]?.imageModel || "schnell", wan: !!readJson(J("config", "looks.json"))[look]?.wan, created: new Date().toISOString() };
@@ -96,4 +96,16 @@ export function limitReset(text, maxHours = 6, now = new Date()) {
   if (at <= now) at.setDate(at.getDate() + 1);
   const ms = at - now;
   return ms <= maxHours * 3600000 ? { ms, at: `${m[1]}:${m[2] || "00"}${m[3].toLowerCase()}` } : null;
+}
+
+/** Hindi script word budget (script.hi.budget.json), made from the English script before any voice exists.
+ *  scenes: the Hindi words a scene may have. slots (the user picked the suspense way, 17 Dec 2026; optimizations/2026-12-17-hindi-script-suspense):
+ *  the Hindi words that belong to each English line, so the words are spread like the picture and no quiet hole is left.
+ *  C = config/voices.json dub.hi.script. */
+export function hindiBudget(S, C = {}) {
+  const n = (t) => String(t || "").split(/\s+/).filter(Boolean).length, words = {};
+  for (const l of S.lines || []) words[l.scene] = (words[l.scene] || 0) + n(l.text);
+  return { about: "Hindi words. scenes: stay between minWords and maxWords in every scene. slots: the Hindi line with this 'at' plus the lines without 'at' right after it have minWords to maxWords words together.",
+    scenes: Object.entries(words).map(([scene, w]) => ({ scene: Number(scene), englishWords: w, minWords: Math.floor(w * (C.minRatio || 0.75)), maxWords: Math.max(4, Math.floor(w * (C.wordRatio || 0.9))) })),
+    slots: (S.lines || []).map((l, at) => { const w = n(l.text); return { at, scene: l.scene, english: l.text, englishWords: w, minWords: Math.max(1, Math.floor(w * (C.slotMin || 0.6))), maxWords: Math.max(3, Math.ceil(w * (C.slotMax || 1.1))) }; }) };
 }

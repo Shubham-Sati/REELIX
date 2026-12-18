@@ -5,10 +5,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import pc from "picocolors";
-import { ROOT, J, readJson, findClaude, fmtDur, slug, agentModels, LIMIT_RE, limitReset, NET_RE, NET_WAITS_MIN } from "./common.mjs";
+import { ROOT, J, readJson, findClaude, fmtDur, slug, agentModels, hindiBudget, LIMIT_RE, limitReset, NET_RE, NET_WAITS_MIN } from "./common.mjs";
 import { panel, draw } from "./ui.mjs";
 import { sparseTags } from "./tags.mjs";
 import { tidyMemory } from "./memory.mjs";
+import { openDb } from "./db.mjs";
 
 const VD = path.resolve(process.argv[2] || "");
 if (!fs.existsSync(path.join(VD, "brief.json"))) { console.error("usage: node cli/pipeline.mjs <video-folder with brief.json>"); process.exit(1); }
@@ -30,6 +31,16 @@ const PY = "python3", T = (f) => J("tools", f);
 const CLAUDE = findClaude();
 let note = "";   // one-line message under the progress panel
 const rel = (p) => path.relative(ROOT, p);
+// The REELIX database (cli/db.mjs, library/reelix.db; major improvement 1, 15 Dec 2026): a copy of this video's files for FE-Reelix,
+// plus the run, its steps, every agent call and Claude usage. The files stay the source and nothing here can fail or change a video:
+// every call goes through dbDo, which swallows any error. Off with REELIX_DB=0. Only for videos inside videos/ (not test copies elsewhere).
+const VID = path.dirname(VD) === J("videos") ? path.basename(VD) : null;
+let DB = null, RUN = null;
+try { if (VID) DB = openDb(ROOT); } catch { /* no database: the video is made as before */ }
+const dbDo = (f, fallback = null) => { try { return DB ? f(DB) : fallback; } catch { return fallback; } };
+// Reuse of an identical agent run (same agent, same instructions, same task, same files in the video folder) is OFF unless
+// REELIX_REUSE_AGENTS=1: deleting a file to have a step made again must give a new result, and timing tests must do the work.
+const REUSE = process.env.REELIX_REUSE_AGENTS === "1" && !B.experiment;
 
 /* ---------------------------------------------------------------- running things */
 function sh(cmd, args, logName, onLine, stdinFile) {
@@ -44,6 +55,17 @@ function sh(cmd, args, logName, onLine, stdinFile) {
 /** Run one Claude Code agent headless in the REELIX folder. Tries the agent's models in order (.claude/models.json):
  *  on a usage/rate limit or overload it re-runs the same job on the next model. */
 async function agent(name, task, logName) {
+  let key = null, before = null; const started = new Date().toISOString(), at = Date.now();
+  dbDo((d) => { key = d.agentKey(name, task, VID); before = d.snapshot(VID); });
+  if (key && REUSE) {
+    const got = dbDo((d) => d.agentReuse(key, VID, RUN, name, task));
+    if (got) { fs.appendFileSync(path.join(LOG, logName), `\n### ${name}: reused an identical earlier run from the database (${got.join(", ")})\n`); return; }
+  }
+  let ok = false;
+  try { await agentRun(name, task, logName); ok = true; }
+  finally { if (key) dbDo((d) => d.agentDone({ videoId: VID, run: RUN, agent: name, task, key, started, seconds: (Date.now() - at) / 1000, ok, before })); }
+}
+async function agentRun(name, task, logName) {
   if (!CLAUDE) throw new Error("Claude Code CLI not found. Install it or open the Claude desktop app once.");
   // Experiment copies (brief.json "experiment"): the same story was made before in another videos/ folder; the test measures making it again.
   if (B.experiment) task += ` EXPERIMENT (a timing test, ${B.experiment}): never open, read or copy files from any other folder in videos/ (an earlier video with the same topic exists; make everything yourself), and do not write to .claude/agent-memory (lessons from tests must not go into memory).`;
@@ -352,6 +374,16 @@ const STEPS = ["Research & script", PICS() ? "Storyboard & pictures" : "Storyboa
 const items = [
   { id: "script", step: 0, label: "Research facts + write script", est: 240, out: "script.json",
     run: () => agent("script-writer", `Video folder: ${rel(VD)}. Read brief.json there and write research.md and script.json as your instructions say.`, "1-script.log") },
+  // Hindi script (the user, 15 Dec 2026; optimizations/2026-12-15-hindi-script): written from the MEANING of the English script by the
+  // hindi-script-writer agent (config/voice.hi.md), with its own emotions and pauses, inside a word budget per scene. The "dub" step
+  // speaks it. Optional: it can never fail a video (without it the dub step falls back to the line-by-line translation).
+  { id: "hindi", when: () => B.hindiAudio === true, step: 0, label: "Hindi script (written for Hindi)", est: 150, out: "script.hi.json", optional: true,
+    run: async () => {
+      // word budget per scene AND per English line ("slots": the suspense way the user picked on 17 Dec 2026; optimizations/2026-12-17-hindi-script-suspense)
+      fs.writeFileSync(V("script.hi.budget.json"), JSON.stringify(hindiBudget(readJson(V("script.json")), readJson(J("config", "voices.json"))?.dub?.hi?.script || {}), null, 1));
+      await agent("hindi-script-writer", `Video folder: ${rel(VD)}. Hindi script job: write ${rel(VD)}/script.hi.json from script.json, in the suspense way, within the word budget of ${rel(VD)}/script.hi.budget.json (scenes and slots).`, "1b-hindi-script.log");
+      if (!(readJson(V("script.hi.json"))?.lines || []).length) throw new Error("the Hindi script was not written (see logs/1b-hindi-script.log)");
+    } },
   { id: "board", step: 1, label: "Storyboard (scenes, shots)", est: 120, out: "storyboard.json",
     run: () => agent("storyboard-artist", `Video folder: ${rel(VD)}. Write storyboard.json from brief.json and script.json.`, "2-storyboard.log") },
   { id: "board-check", step: 1, label: "Check storyboard (visual types, pacing)", est: 240, out: "board-check-done.json",
@@ -770,12 +802,32 @@ const items = [
       if (!fs.existsSync(V("thumbnail.json"))) await agent("thumbnail-designer", `Video folder: ${rel(VD)}. Write thumbnail.json and youtube.md.`, "11-thumbnail.log");
       await sh(PY, [T("thumbnail.py"), VD], "11-thumbnail.log");
     } },
+  // Thumbnail choices (the user, 15 Dec 2026: major improvement 8 moved into the pipeline): tools/upload_kit.py, offline, ~10 s.
+  // 3 more thumbnails to choose from (the thumbnail-designer's one stays in use) + hashtags and chapters in youtube.md. Optional.
+  { id: "kit", step: 4, label: "Thumbnail choices, hashtags, chapters", est: 15, out: "thumbnails/options.json", optional: true,
+    run: () => sh(PY, [T("upload_kit.py"), VD], "11a-upload-kit.log") },
   // Subtitles (user, 6 Dec 2026): subtitles.en.srt from the script words + their times (code, seconds), then the translator agent
   // writes subtitles.hi.srt (same cues and times) and youtube.hi.md (Hindi title, description, tags). All three go into YouTube Studio.
   { id: "subtitles", step: 4, label: "Subtitles (English + Hindi)", est: 90, out: "subtitles.hi.srt",
     run: async () => {
       await sh(PY, [T("subtitles.py"), VD], "11b-subtitles.log");
       await agent("translator", `Video folder: ${rel(VD)}. Write subtitles.hi.srt and youtube.hi.md.`, "11b-subtitles.log");
+    } },
+  // Hindi audio version (the user, 15 Dec 2026: major improvement 9 moved into the pipeline): cli/dub.mjs -> final.hi.mp4, the same
+  // picture with the approved Hindi voice. Only for videos created since then (brief.json hindiAudio; reelix --no-hindi = off).
+  // Optional: it can never fail a video. Chatterbox is heavy, so the music server is closed first.
+  // Since the Hindi script step (15 Dec 2026) it speaks script.hi.json, timed by scene; no Hindi script = the older line-by-line translation.
+  { id: "dub", when: () => B.hindiAudio === true, step: 4, label: "Hindi audio version", est: 400, out: "final.hi.mp4", optional: true,
+    run: async () => { await freeMusic(); await sh(process.execPath, [J("cli", "dub.mjs"), VD], "13a-dub-run.log"); } },
+  // Clips (the user, 15 Dec 2026): videos only, never Shorts; OFF unless the video was created with clips switched on (brief.json clips = how many; like captions).
+  // Runs the on-demand cli/clips.mjs on the finished video; optional, so it can never fail a video. Clips go to clips/<job>/.
+  { id: "clips", when: () => B.format === "video" && Number(B.clips) > 0, step: 4, label: "Cut clips from the video", est: 150, out: "clips-done.json", optional: true,
+    run: async () => {
+      const C = readJson(J("config", "clips.json")), sec = readJson(V("project", "timeline.json"))?.durationSec || 0;
+      const max = sec >= C.minSourceSec ? Math.min(C.maxClips, Math.floor(sec / C.secPerClip)) : 0, n = Math.min(Number(B.clips), max);
+      if (!n) throw new Error(`this video is ${Math.round(sec)} s long: too short to cut clips from (needs ${C.minSourceSec} s)`);
+      await sh(process.execPath, [J("cli", "clips.mjs"), "cut", "--video", path.basename(VD), "--count", String(n)], "14-clips.log");
+      fs.writeFileSync(V("clips-done.json"), JSON.stringify({ asked: Number(B.clips), cut: n, at: new Date().toISOString() }));
     } },
   { id: "memory", step: 4, label: "Agents save lessons to memory", est: 120, out: "lessons.md", optional: true,
     run: () => agent("producer", `Video folder: ${rel(VD)}. Memory job: read image-review.json, review.json, review.md and the logs, then add 1-3 specific new lessons to each relevant .claude/agent-memory/<agent>/MEMORY.md (no duplicates; follow the 'Memory growth' rule in CLAUDE.md: if a MEMORY.md nears 60 lines or one topic has 5+ lessons, move them into a topic file in that folder and leave a one-line pointer in MEMORY.md), and write lessons.md listing what you added.`, "12-memory.log").then(() => { const lines = []; tidyMemory((l) => lines.push(l)); fs.appendFileSync(path.join(LOG, "12-memory.log"), "\n" + lines.join("\n") + "\n"); }) },
@@ -872,11 +924,14 @@ function tick(force = false) {
 const timer = setInterval(tick, 1000);
 const t0 = Date.now();
 const background = [];   // PAR (2.3): music and sound effects run next to the 3D build
+// database: this run, each step as it starts and ends, and the video's files copied in after every step
+RUN = dbDo((d) => { d.syncVideo(VID); return d.runStart(VID, process.env.REELIX_ASK_PHOTOS === "1" ? "app" : "terminal"); });
+const dbStep = (it, from) => dbDo((d) => { if (RUN == null) return; if (from == null) return d.stepStart(RUN, it.id, it.label); d.stepEnd(RUN, it.id, it.label, it.state, (Date.now() - from) / 1000, it.detail); d.syncVideo(VID); });
 const runBg = async (it) => {
-  it.state = "running"; it.t0 = Date.now(); tick(true);
+  it.state = "running"; it.t0 = Date.now(); tick(true); const from = Date.now(); dbStep(it);
   try { await it.run(it); it.state = "done"; it.frac = 1; }
   catch (e) { it.state = "skipped"; note = pc.yellow(`${it.label} skipped: ${e.message}`); }   // music and sfx are optional
-  tick(true);
+  dbStep(it, from); tick(true);
 };
 for (const it of items) {
   // PAR: the 3D build wrote an early timeline (shot times) before music.wav and sfx.json existed: wait for them, then write it again
@@ -886,13 +941,13 @@ for (const it of items) {
   if (it.id === "music" && B.music === false) { it.state = "skipped"; continue; }   // music switched off (brief.json "music": false; reelix --no-music; FE-Reelix Music Off)
   if (PAR && (it.id === "sfx" || (it.id === "music" && roomForMusic()))) { background.push(runBg(it)); continue; }
   if (PAR && it.id === "music") note = pc.yellow(`only ${freeGB()?.toFixed(1)} GB RAM free: music runs first, before the 3D build`);
-  it.state = "running"; it.t0 = Date.now(); tick(true);
+  it.state = "running"; it.t0 = Date.now(); tick(true); const from = Date.now(); dbStep(it);
   try { await it.run(it); it.state = "done"; it.frac = 1; }
   catch (e) {
     if (it.optional) { it.state = "skipped"; note = pc.yellow(`${it.label} skipped: ${e.message}`); }
-    else { it.state = "failed"; note = pc.red(`${it.label} failed: ${e.message}`); tick(true); clearInterval(timer); console.log(process.stdout.isTTY ? "\n  Fix it and run the same command again: finished steps are kept.\n" : `\n  ${note}\n  Fix it and run the same command again: finished steps are kept.\n`); process.exit(1); }
+    else { it.state = "failed"; note = pc.red(`${it.label} failed: ${e.message}`); dbStep(it, from); dbDo((d) => { d.runEnd(RUN, "failed", (Date.now() - t0) / 1000, e.message); d.importUsage(VID, t0 - 60000); }); tick(true); clearInterval(timer); console.log(process.stdout.isTTY ? "\n  Fix it and run the same command again: finished steps are kept.\n" : `\n  ${note}\n  Fix it and run the same command again: finished steps are kept.\n`); process.exit(1); }
   }
-  tick(true);
+  dbStep(it, from); tick(true);
 }
 clearInterval(timer); tick(true);
 const CC = WAN() ? clipCount() : null;
@@ -902,5 +957,8 @@ try {
   const yt = V("youtube.md");
   if (credits.length && fs.existsSync(yt) && !fs.readFileSync(yt, "utf8").includes("Reference photos")) fs.appendFileSync(yt, `\n\nReference photos (iNaturalist): ${credits.join("; ")}\n`);
 } catch { /* no characters folder */ }
+// database: the run is over; read Claude's usage of this run from its session logs, copy the last files in
+const CACHE = dbDo((d) => { d.runEnd(RUN, "done", (Date.now() - t0) / 1000); d.importUsage(VID, t0 - 60000); d.syncVideo(VID); return d.cacheStats(VID, new Date(t0).toISOString()); }, {}) || {};
 const BC = readJson(V("assets", "beat-check.json"), null);   // story beats (picture check), when the storyboard had any
 console.log(`\n  ${pc.green("✔ Done")} in ${fmtDur((Date.now() - t0) / 1000)}\n  ${pc.bold("Video:")}     ${rel(V("final.mp4"))}\n${BC?.key ? `  ${pc.bold("Key beats:")} ${BC.shown} of ${BC.key} shown in the pictures\n` : ""}${CC?.made ? `  ${pc.bold("Wan clips:")} ${CC.kept} of ${CC.made} kept\n` : ""}  ${pc.bold("Thumbnail:")} ${rel(V("thumbnail.png"))}\n  ${pc.bold("Upload text:")} ${rel(V("youtube.md"))}\n`);
+if (CACHE.voice?.hits || CACHE.agent?.hits) console.log(`  ${pc.bold("From cache:")} ${[CACHE.voice?.hits ? `${CACHE.voice.hits} voice line(s)` : "", CACHE.agent?.hits ? `${CACHE.agent.hits} agent run(s)` : ""].filter(Boolean).join(", ")}\n`);

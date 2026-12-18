@@ -83,3 +83,11 @@ library/maps/
 library/peeps/
 # Optimization records (local only, 6 Dec 2026)
 optimizations/
+
+# ---- The REELIX database and its voice cache (local only; made again with: node cli/db.mjs rebuild) ----
+library/reelix.db*
+library/cache/
+
+# ---- Clips cut from videos (cli/clips.mjs): big media, local only ----
+clips/*
+!clips/.gitkeep

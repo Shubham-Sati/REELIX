@@ -74,5 +74,39 @@
   "sad": 0.85,
   "calm": 0.88,
   "whisper": 0.88
+ },
+ "dub": {
+  "_about": "Second-language versions (major improvement 9; voice approved by the user 15 Dec 2026 in docs/experiments/2026-12-15-voice-audition: 'hi-chatterbox-bright' at the slower pace). cli/dub.mjs + tools/dub.py: Chatterbox multilingual speaks the translated lines, copying the bright narrator clip in library/voices/dub (qwen_f / qwen_m, by the original narrator's gender; made again by Qwen VoiceDesign from 'design' when missing). pace = how fast it is played (0.93 = 7% slower, the approved pace). A line never runs faster than maxPace; a line that is still too long for its slot is sent back to the translator to be said shorter (up to fixRounds times). wordsPerSec = the translator's budget per second of the ORIGINAL line's own length plus up to 0.6 s of the pause after it (measured 15 Dec 2026: this voice at pace 0.93 says about 3.4 Hindi words a second; 2.3 made lines too short and clipped).",
+  "hi": {
+   "label": "Hindi",
+   "lang": "hi",
+   "engine": "chatterbox",
+   "refs": {
+    "female": "library/voices/dub/qwen_f.wav",
+    "male": "library/voices/dub/qwen_m.wav"
+   },
+   "refText": "Picture this: a quiet place, a tiny clue, and a group of people about to do something amazing. Want to know what happened next? Stay with me.",
+   "design": {
+    "female": "A bright, friendly female storyteller in her thirties, neutral accent, warm, clear and lively, full of energy, like a favourite YouTube history narrator; never flat or sleepy.",
+    "male": "A bright, friendly male storyteller in his thirties, neutral accent, warm, clear and lively, full of energy, like a favourite YouTube history narrator; never flat or sleepy."
+   },
+   "pace": 0.93,
+   "maxPace": 1.0,
+   "wordsPerSec": 3.1,
+   "fixRounds": 2,
+   "spill": 0.25,
+   "script": {
+    "_about": "Hindi script way (approved 15 Dec 2026, optimizations/2026-12-15-hindi-script): the hindi-script-writer agent writes script.hi.json right after the English script; the Hindi audio is spoken from it and timed by SCENE. wordRatio = Hindi words allowed per English word of a scene (budget before the video exists; measured: 0.95 of the English count needed half the lines a little faster, 0.9 keeps most at the approved pace). minRatio = the least. gap = the breath between two lines of a scene (s).",
+    "_slots": "Since 17 Dec 2026 (optimizations/2026-12-17-hindi-script-suspense; the user picked the suspense script): the budget also gives every English line a slot of Hindi words, slotMin to slotMax of its English words, so the words are spread like the picture and no quiet hole is left. When a scene runs long only the lines packed tight at its end are played faster.",
+   "_fill": "fillHoles: after speaking, the hindi-script-writer adds a few words to each line that is followed by a quiet hole over 0.8 s (cli/dub.mjs; undone if it makes a scene too long). fillWordsPerSec = words added per second of hole.",
+   "fillHoles": true,
+   "fillWordsPerSec": 2.7,
+   "slotMin": 0.6,
+   "slotMax": 1.1,
+   "wordRatio": 0.9,
+    "minRatio": 0.75,
+    "gap": 0.25
+   }
+  }
  }
 }

@@ -8,8 +8,9 @@ assets/voice.wav and writes assets/lines.json (start/end per line).
   qwen        Qwen3-TTS 1.7B (Apache-2.0): VoiceDesign speaks one bright reference clip per speaker from script.json voiceDesign, then
               Qwen3-TTS Base copies it on every line of that speaker (one locked voice; 17a, 8 Dec 2026)
 An expressive line that fails is made with classic instead, so the voice step never stops a video (docs/experiments/2026-11-22-emotional-voice)."""
-import json, os, re, sys, shutil, tempfile
+import json, os, re, sys, shutil, tempfile, time
 from common import CFG, ROOT, path, run, dur
+import cache
 vd = os.path.abspath(sys.argv[1]); S = json.load(open(os.path.join(vd, "script.json")))   # a full path: relative ones break the concat list
 B = json.load(open(os.path.join(vd, "brief.json"))) if os.path.exists(os.path.join(vd, "brief.json")) else {}
 VC = json.load(open(os.path.join(ROOT, "config", "voices.json")))
@@ -90,6 +91,8 @@ BEATS = set(spaced)
 print(f"beats: {len(BEATS)} of {n} lines (cap {cap}; candidates {len(cand)}): {[i + 1 for i in sorted(BEATS)]}", flush=True)
 
 files, meta, t, fell = [], [], 0.0, 0
+# Voice cache (tools/cache.py, 15 Dec 2026): a line already spoken with exactly these settings is copied, not made again.
+VID = os.path.basename(vd); CACHE = cache.ON and not B.get("experiment"); reused = 0
 for i, ln in enumerate(S["lines"]):
     role = S["voices"].get(ln["speaker"], "narrator-male")
     voice = V["voices"].get(role, role)
@@ -98,7 +101,17 @@ for i, ln in enumerate(S["lines"]):
     beat = i in BEATS
     emo = ln.get("emotion", "neutral") if beat else "neutral"; deliv = ln.get("delivery", "") if beat else ""; used = ENGINE
     spd = speed_for(ln.get("emotion", "neutral"))   # speed from the line's own emotion, even when it is not a beat
+    wav = os.path.join(out_dir, f"line{i+1:02d}.wav"); key = None; t_line = time.time()
+    if CACHE:
+        try:   # the reference clips are made here when missing, exactly as the engines below would make them
+            if ENGINE == "chatterbox": key = cache.key_of(engine=ENGINE, model=X["chatterbox"], text=re.sub(r"\s*[:;]\s*", ", ", spoken), ref=cache.file_hash(ref_for(voice)), exag=EXAG.get(emo, 0.5), speed=spd, polish=POLISH)
+            elif ENGINE == "qwen": key = cache.key_of(engine=ENGINE, model=X["qwenBase"], text=spoken, speed=1.0, polish=POLISH,
+                ref=cache.file_hash(qwen_ref(ln["speaker"], (S.get("voiceDesign") or {}).get(ln["speaker"]) or ROLE_DESIGN.get(role, ROLE_DESIGN["narrator-male"]))))
+            else: key = cache.key_of(engine="classic", model=V["model"], text=spoken, voice=voice, speed=spd, polish=POLISH)
+        except (Exception, SystemExit): key = None
+    got = cache.get(key, wav, VID) if key else None
     try:
+        if got: raise StopIteration
         if ENGINE == "chatterbox":   # it can stop at a colon or semicolon (22 Nov test dropped half a line): read them as commas
             tmp, raw = tts(["--model", X["chatterbox"], "--text", re.sub(r"\s*[:;]\s*", ", ", spoken), "--ref_audio", ref_for(voice), "--ref_text", REF_LINE, "--exaggeration", str(EXAG.get(emo, 0.5))])
         elif ENGINE == "qwen":   # 17a: Qwen Base copies the speaker's one bright reference clip, so every line is the same person
@@ -107,21 +120,24 @@ for i, ln in enumerate(S["lines"]):
             tmp, raw = tts(["--model", X["qwenBase"], "--text", spoken, "--ref_audio", qwen_ref(ln["speaker"], design), "--ref_text", QWEN_REF_LINE])
         else:
             raise LookupError("classic")
+    except StopIteration:   # from the cache: the finished line is already in place
+        spd = got["speed"] if got.get("speed") is not None else spd; tmp = None; reused += 1
     except (Exception, SystemExit) as e:   # common.run raises SystemExit on a failed command; a missing output wav is an IndexError
         if ENGINE != "classic": print(f"line {i+1}: {ENGINE} failed ({e}); using classic for this line", flush=True); fell += 1
         used = "classic"; spd = speed_for(ln.get("emotion", "neutral")); tmp, raw = kokoro(spoken, voice, spd)
-    wav = os.path.join(out_dir, f"line{i+1:02d}.wav")
-    run(["ffmpeg", "-y", "-v", "error", "-i", raw, "-af",
-         "silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,"
-         + (f"atempo={spd}," if used != "classic" and spd != 1.0 else "") + POLISH,
-         "-ar", "48000", "-ac", "1", wav])
-    shutil.rmtree(tmp)
+    if tmp:
+        run(["ffmpeg", "-y", "-v", "error", "-i", raw, "-af",
+             "silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,"
+             + (f"atempo={spd}," if used != "classic" and spd != 1.0 else "") + POLISH,
+             "-ar", "48000", "-ac", "1", wav])
+        shutil.rmtree(tmp)
+        if key and used == ENGINE: cache.put(key, wav, VID, used, voice, spd, spoken, time.time() - t_line)   # a line that fell back to classic is not kept under the expressive key
     d = dur(wav)
     nxt = S["lines"][i + 1] if i + 1 < len(S["lines"]) else None
     gap = 0.0 if nxt is None else (FMT.get("gapChange", 0.55) if nxt["speaker"] != ln["speaker"] else FMT.get("gapSame", 0.35)) + min(0.6, float(ln.get("pauseAfter") or 0))
     meta.append({"i": i, "speaker": ln["speaker"], "voice": voice, "engine": used, "emotion": emo, "speed": spd, "beat": beat, "text": text, "start": round(t, 3), "end": round(t + d, 3), "scene": ln.get("scene")})
     files.append((wav, gap)); t += d + gap
-    print(f"line {i+1}/{len(S['lines'])} {used} {voice} {emo}{' (beat)' if beat else ''} x{spd} {d:.1f}s" + (f" said: {spoken}" if spoken != text else ""), flush=True)
+    print(f"line {i+1}/{len(S['lines'])} {used} {voice} {emo}{' (beat)' if beat else ''} x{spd} {d:.1f}s" + (f" said: {spoken}" if spoken != text else "") + (" (from cache)" if got else ""), flush=True)
 lead = 0.3   # breath before the first word
 lst = os.path.join(out_dir, "concat.txt")
 sil = os.path.join(out_dir, "sil.wav")
@@ -136,4 +152,4 @@ with open(lst, "w") as f:
 run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst, "-ar", "48000", "-ac", "1", os.path.join(vd, "assets", "voice.wav")])
 for m in meta: m["start"] += lead; m["end"] += lead
 json.dump({"durationSec": round(dur(os.path.join(vd, "assets", "voice.wav")), 3), "engine": ENGINE, "fallbackLines": fell, "beats": sorted(i + 1 for i in BEATS), "lines": meta}, open(os.path.join(vd, "assets", "lines.json"), "w"), indent=1)
-print("voice.wav", round(t + lead, 2), "s", f"({ENGINE}{f', {fell} line(s) fell back to classic' if fell else ''})")
+print("voice.wav", round(t + lead, 2), "s", f"({ENGINE}{f', {fell} line(s) fell back to classic' if fell else ''}{f', {reused} line(s) from the cache' if reused else ''})")

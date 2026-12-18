@@ -1,0 +1,41 @@
+{
+ "_about": "The fixed list of idea tags (the user, 17 Dec 2026). Each saved idea carries one or two of these ids in \"tags\" (ideas/*.json). FE-Reelix shows them as a filter row on the Ideas page; idea-scout tags new ideas from this list. To add a tag: add a line here.",
+ "tags": [
+  {
+   "id": "animals",
+   "label": "Animals"
+  },
+  {
+   "id": "infrastructure",
+   "label": "Infrastructure"
+  },
+  {
+   "id": "big-machines",
+   "label": "Big machines"
+  },
+  {
+   "id": "instruments",
+   "label": "Instruments"
+  },
+  {
+   "id": "everyday",
+   "label": "Everyday science"
+  },
+  {
+   "id": "earth",
+   "label": "Nature and Earth"
+  },
+  {
+   "id": "space",
+   "label": "Space"
+  },
+  {
+   "id": "history",
+   "label": "History"
+  },
+  {
+   "id": "inventions",
+   "label": "Inventions"
+  }
+ ]
+}

@@ -29,6 +29,7 @@ Write the output file (valid JSON, nothing else in it):
   "why": "one sentence: why it should go viral now",
   "evidence": [ { "title": "...", "url": "...", "views": 123, "viewsPerDay": 45 } ],
   "score": 1-100,
+  "tags": ["one or two tag ids from config/idea-tags.json that say what the idea is about, e.g. animals, infrastructure"],
   "name": "kebab-case-video-name" } ] }
 Sort by score, highest first. evidence: 1-3 real items from the evidence file or your searches (never invent URLs or numbers; an idea from search only may have a search link with views omitted). score: your honest estimate from the demand shown (viewsPerDay of similar videos), freshness, competition gap and hook strength.
 Memory: before you start, read `.claude/agent-memory/idea-scout/MEMORY.md` and any topic file it points to. It lists ideas the user picked before: lean toward what they like.

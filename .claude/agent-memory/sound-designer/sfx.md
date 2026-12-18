@@ -14,3 +14,6 @@
 - 85 s Lego explainer (pen cap): 14 effects; small soft/metal recorded thuds (0.3-0.35) right after the action word suit object shots; no ambience in plain-studio sets; a spoken 'Whoosh!' gets the cut whoosh in the pause before it.
 - 74 s Lego explainer (400-ton plane): 12 effects (5 whoosh-soft cuts, hit at t=0.02, heartbeat under the quiz, riser after the cut whoosh ending on "wheels", pizzicato jingle after "runway!"); a spoken "Whoosh!" again took the whoosh in the pause before it.
 - 80 s Lego explainer (plug pins): 14 effects; captions.json word times drift on sound words ('Click!'), so find real pauses with ffmpeg silencedetect (-35dB, d=0.08) on voice.wav and put object hits there; no ambience in studio sets.
+- 80 s Lego explainer (fridge heat): 15 effects; silencedetect pauses placed every object accent; where a slap/snap sat right before a scene cut, keep only the cut whoosh.
+- 81 s Lego explainer (microwave): 18 effects; a spoken 'Ding!' got the ding right after it (~0.3 s into the line); captions.json drifts badly on sound words, trust silencedetect + lines.json.
+- 82 s Lego explainer (woodpecker): 14 effects; riser 2 s ending exactly at the 'Thunk!' word, the recorded wood hit placed in the silencedetect pause right after it; no cut whoosh where the riser ends (0.2 s rule).

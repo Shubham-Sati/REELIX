@@ -24,7 +24,9 @@ for (const { f } of files) {
     all.push({ ...d, topic, saved: R.made || f.slice(0, 10), file: f });
   }
 }
-const waiting = all.filter((d) => !videoMade(d.name));
+// ideas deleted in FE-Reelix (ideas/deleted.json; nothing is removed from the lists) are not offered
+const gone = readJson(path.join(D, "deleted.json"))?.deleted || {};
+const waiting = all.filter((d) => !videoMade(d.name) && !gone[d.name]);
 
 p.intro(pc.bgMagenta(pc.black(" reelix · saved ideas ")));
 if (!waiting.length) {

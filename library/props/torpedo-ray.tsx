@@ -1,0 +1,19 @@
+// prop category=animal h=0.35
+// Torpedo (electric) ray: flat round sandy-brown body like a pancake, two small eyes on top, short thick tail with small fins. Disc radius 1, nose toward +x, back +y. t = time (edge ripples, tail swings). Turn it with r=[0.6, 0, 0] to show its back to the camera.
+import React, { useEffect, useMemo } from "react";
+import * as THREE from "three";
+import { Sweep, mixC, rng, type P3 } from "./_kit";
+const PI = Math.PI, SPOTS = (() => { const g = rng(12); return Array.from({ length: 17 }, (_, i) => { const a = i * 2.39996, r = 0.82 * Math.sqrt((i + 0.6) / 17); return [Math.cos(a) * r + (g() - 0.5) * 0.1, Math.sin(a) * r, 0.05 + g() * 0.05]; }); })();
+const TorpedoRay: React.FC<{ p?: P3; r?: P3; s?: number; t: number; lit?: number }> = ({ p = [0, 0, 0], r = [0, 0, 0], s = 1, t, lit = 0 }) => {
+  const g = useMemo(() => { const nr = 40, na = 120, P: number[] = [], Cc: number[] = [], I: number[] = [], A = new THREE.Color(mixC("#d79a62", "#ffb70f", lit)), D = new THREE.Color(mixC("#a86d3c", "#ffb70f", lit)), B = new THREE.Color("#f4e6cc"), c = new THREE.Color();
+    for (const sd of [1, -1]) for (let i = 0; i <= nr; i++) { const q = Math.sin(i / nr * PI / 2); for (let j = 0; j < na; j++) { const a = j / na * PI * 2, x = Math.cos(a) * q * (Math.cos(a) > 0 ? 0.93 : 1), z = Math.sin(a) * q * 1.04, side = Math.abs(Math.sin(a)), h = Math.pow(Math.max(0, 1 - q * q), 0.5), y = (sd > 0 ? 0.13 * h + 0.11 * Math.exp(-((x + 0.1) ** 2) / 0.3 - z * z / 0.07) * h : -0.07 * h) + 0.13 * side * q ** 3 * Math.sin(x * 3.4 + t * 8);
+        P.push(x, y, z); let m = 0; for (const [sx, sz, sr] of SPOTS) m = Math.max(m, 1 - THREE.MathUtils.smoothstep(Math.hypot(x - sx, z - sz), sr * 0.75, sr * 1.15)); c.copy(sd > 0 ? A : B); if (sd > 0) c.lerp(D, 0.55 * m); if (sd > 0 && q > 0.965) c.lerp(B, 0.3); Cc.push(c.r, c.g, c.b); } }
+    const M = (nr + 1) * na; for (const k of [0, 1]) for (let i = 0; i < nr; i++) for (let j = 0; j < na; j++) { const a = k * M + i * na + j, b = k * M + i * na + (j + 1) % na, d = a + na, e = b + na; if (k === 0) I.push(a, b, d, b, e, d); else I.push(a, d, b, b, d, e); }
+    const q = new THREE.BufferGeometry(); q.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); q.setAttribute("color", new THREE.Float32BufferAttribute(Cc, 3)); q.setIndex(I); q.computeVertexNormals(); return q; }, [t, lit]); useEffect(() => () => g.dispose(), [g]);
+  const w = (x: number) => 0.2 * Math.sin(t * 7 - x * 2) * x * x, T = [-0.78, -1.1, -1.4, -1.68].map((x, i) => new THREE.Vector3(x, 0.02, w(i / 3))), e = T[3], fin = mixC("#b98c57", "#ffb70f", lit), sk = mixC("#d79a62", "#ffb70f", lit);
+  return <group position={p} rotation={r} scale={s}><mesh geometry={g} castShadow receiveShadow><meshStandardMaterial vertexColors roughness={0.5} side={THREE.DoubleSide} /></mesh>
+    <Sweep pts={T} r={(u) => 0.17 - 0.1 * u} c={sk} seg={40} />
+    {[[1, 0.15], [2, 0.12]].map(([i, q]) => <mesh key={i} position={[T[i].x + 0.06, 0.15, T[i].z]} rotation={[0, 0, 0.5]} scale={[q * 0.75, q * 1.25, 0.03]} castShadow><sphereGeometry args={[1, 32, 24]} /><meshStandardMaterial color={fin} roughness={0.55} /></mesh>)}
+    <mesh position={[e.x - 0.12, 0.03, e.z]} rotation={[0, 0.3 * Math.sin(t * 7 - 2), 0.1]} scale={[0.25, 0.27, 0.035]} castShadow><sphereGeometry args={[1, 32, 24]} /><meshStandardMaterial color={fin} roughness={0.55} /></mesh>
+    {[1, -1].map((k) => <group key={k} position={[0.5, 0.15, k * 0.17]}><mesh scale={[1.15, 0.95, 1.05]}><sphereGeometry args={[0.085, 32, 24]} /><meshStandardMaterial color="#e6c793" roughness={0.5} /></mesh><mesh position={[0.025, 0.04, k * 0.012]}><sphereGeometry args={[0.068, 32, 24]} /><meshStandardMaterial color="#17130f" roughness={0.12} /></mesh><mesh position={[0.02, 0.1, k * 0.012 + 0.025]}><sphereGeometry args={[0.017, 32, 24]} /><meshBasicMaterial color="#ffffff" /></mesh></group>)}</group>; };
+export default TorpedoRay;

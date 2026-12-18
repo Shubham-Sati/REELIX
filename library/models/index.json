@@ -1,23 +1,26 @@
 {
  "_about": "Catalog of ready-made 3D models for the Lego look (built by tools/model_library.py index). Use one in a shot with <KitModel file=\"<file>\" h={h} /> from the kit; h = real height in metres (a kit person is 1.75), l = length. clips = the model is rigged and moves: use <AnimatedModel file h clip=\"Walk\" t={t} /> with one of these motion names. code: true = an object built for an earlier video, reused by copying library/props/<name>.tsx into the video as _prop_<name>.tsx.",
  "counts": {
-  "animal": 13,
+  "animal": 16,
   "bicycle": 1,
   "boat": 51,
   "building": 4,
   "bus": 5,
   "car": 25,
   "castle": 66,
+  "clothes": 1,
   "container": 2,
   "farm": 27,
-  "food": 221,
-  "furniture": 185,
+  "food": 225,
+  "furniture": 189,
+  "garden": 1,
   "ground": 72,
+  "home": 5,
   "house": 91,
   "industry": 14,
   "insect": 10,
   "kitchen": 5,
-  "lab": 1,
+  "lab": 2,
   "landform": 60,
   "money": 1,
   "part": 20,
@@ -25,15 +28,16 @@
   "plant": 85,
   "prop": 90,
   "rock": 91,
-  "science": 1,
+  "science": 3,
   "space": 161,
   "street": 89,
-  "tool": 9,
-  "toy": 1,
+  "tool": 13,
+  "tools": 1,
+  "toy": 2,
   "track": 69,
   "train": 52,
   "tram": 1,
-  "travel": 1,
+  "travel": 2,
   "tree": 79,
   "truck": 13,
   "vehicle": 6
@@ -13352,6 +13356,14 @@
    "code": true
   },
   {
+   "id": "props/alarm-clock",
+   "file": "library/props/alarm-clock.tsx",
+   "category": "furniture",
+   "source": "built for REELIX",
+   "h": 0.2,
+   "code": true
+  },
+  {
    "id": "props/auto-rickshaw",
    "file": "library/props/auto-rickshaw.tsx",
    "category": "car",
@@ -13365,6 +13377,14 @@
    "category": "tool",
    "source": "built for REELIX",
    "h": 4.9,
+   "code": true
+  },
+  {
+   "id": "props/beach-umbrella",
+   "file": "library/props/beach-umbrella.tsx",
+   "category": "travel",
+   "source": "built for REELIX",
+   "h": 2.7,
    "code": true
   },
   {
@@ -13384,11 +13404,27 @@
    "code": true
   },
   {
+   "id": "props/claw-hammer",
+   "file": "library/props/claw-hammer.tsx",
+   "category": "tools",
+   "source": "built for REELIX",
+   "h": 0.5,
+   "code": true
+  },
+  {
    "id": "props/clock-tower",
    "file": "library/props/clock-tower.tsx",
    "category": "building",
    "source": "built for REELIX",
    "h": 7.6,
+   "code": true
+  },
+  {
+   "id": "props/coil-brush",
+   "file": "library/props/coil-brush.tsx",
+   "category": "tool",
+   "source": "built for REELIX",
+   "h": 1.3,
    "code": true
   },
   {
@@ -13405,6 +13441,14 @@
    "category": "building",
    "source": "built for REELIX",
    "h": 1.35,
+   "code": true
+  },
+  {
+   "id": "props/dust-fluff",
+   "file": "library/props/dust-fluff.tsx",
+   "category": "home",
+   "source": "built for REELIX",
+   "h": 0.2,
    "code": true
   },
   {
@@ -13448,11 +13492,51 @@
    "code": true
   },
   {
+   "id": "props/fat-battery",
+   "file": "library/props/fat-battery.tsx",
+   "category": "tool",
+   "source": "built for REELIX",
+   "h": 0.5,
+   "code": true
+  },
+  {
    "id": "props/field-tent",
    "file": "library/props/field-tent.tsx",
    "category": "prop",
    "source": "built for REELIX",
    "h": 2.2,
+   "code": true
+  },
+  {
+   "id": "props/food-box",
+   "file": "library/props/food-box.tsx",
+   "category": "food",
+   "source": "built for REELIX",
+   "h": 0.5,
+   "code": true
+  },
+  {
+   "id": "props/fridge-cut",
+   "file": "library/props/fridge-cut.tsx",
+   "category": "furniture",
+   "source": "built for REELIX",
+   "h": 1.75,
+   "code": true
+  },
+  {
+   "id": "props/giant-flashlight",
+   "file": "library/props/giant-flashlight.tsx",
+   "category": "tool",
+   "source": "built for REELIX",
+   "h": 2.0,
+   "code": true
+  },
+  {
+   "id": "props/glass-battery",
+   "file": "library/props/glass-battery.tsx",
+   "category": "tool",
+   "source": "built for REELIX",
+   "h": 1.0,
    "code": true
   },
   {
@@ -13469,6 +13553,14 @@
    "category": "tool",
    "source": "built for REELIX",
    "h": 1.5,
+   "code": true
+  },
+  {
+   "id": "props/high-speed-camera",
+   "file": "library/props/high-speed-camera.tsx",
+   "category": "lab",
+   "source": "built for REELIX",
+   "h": 1.35,
    "code": true
   },
   {
@@ -13512,6 +13604,14 @@
    "code": true
   },
   {
+   "id": "props/lasagne-dish",
+   "file": "library/props/lasagne-dish.tsx",
+   "category": "food",
+   "source": "built for REELIX",
+   "h": 0.95,
+   "code": true
+  },
+  {
    "id": "props/lunar-lander",
    "file": "library/props/lunar-lander.tsx",
    "category": "vehicle",
@@ -13533,6 +13633,30 @@
    "category": "lab",
    "source": "built for REELIX",
    "h": 0.42,
+   "code": true
+  },
+  {
+   "id": "props/mini-fridge",
+   "file": "library/props/mini-fridge.tsx",
+   "category": "furniture",
+   "source": "built for REELIX",
+   "h": 0.83,
+   "code": true
+  },
+  {
+   "id": "props/mint-fridge",
+   "file": "library/props/mint-fridge.tsx",
+   "category": "furniture",
+   "source": "built for REELIX",
+   "h": 1.75,
+   "code": true
+  },
+  {
+   "id": "props/noodle-bowl",
+   "file": "library/props/noodle-bowl.tsx",
+   "category": "food",
+   "source": "built for REELIX",
+   "h": 0.5,
    "code": true
   },
   {
@@ -13576,6 +13700,14 @@
    "code": true
   },
   {
+   "id": "props/penguin-deckchair",
+   "file": "library/props/penguin-deckchair.tsx",
+   "category": "animal",
+   "source": "built for REELIX",
+   "h": 2.3,
+   "code": true
+  },
+  {
    "id": "props/propliner",
    "file": "library/props/propliner.tsx",
    "category": "vehicle",
@@ -13616,11 +13748,27 @@
    "code": true
   },
   {
+   "id": "props/rubber-duck",
+   "file": "library/props/rubber-duck.tsx",
+   "category": "toy",
+   "source": "built for REELIX",
+   "h": 0.78,
+   "code": true
+  },
+  {
    "id": "props/rubber-stamp",
    "file": "library/props/rubber-stamp.tsx",
    "category": "tool",
    "source": "built for REELIX",
    "h": 0.62,
+   "code": true
+  },
+  {
+   "id": "props/salt-shaker",
+   "file": "library/props/salt-shaker.tsx",
+   "category": "food",
+   "source": "built for REELIX",
+   "h": 1.3,
    "code": true
   },
   {
@@ -13637,6 +13785,14 @@
    "category": "building",
    "source": "built for REELIX",
    "h": 3.4,
+   "code": true
+  },
+  {
+   "id": "props/shrimp",
+   "file": "library/props/shrimp.tsx",
+   "category": "animal",
+   "source": "built for REELIX",
+   "h": 0.5,
    "code": true
   },
   {
@@ -13704,6 +13860,14 @@
    "code": true
   },
   {
+   "id": "props/torpedo-ray",
+   "file": "library/props/torpedo-ray.tsx",
+   "category": "animal",
+   "source": "built for REELIX",
+   "h": 0.35,
+   "code": true
+  },
+  {
    "id": "props/toy-bus",
    "file": "library/props/toy-bus.tsx",
    "category": "bus",
@@ -13736,6 +13900,14 @@
    "code": true
   },
   {
+   "id": "props/toy-thermometer",
+   "file": "library/props/toy-thermometer.tsx",
+   "category": "science",
+   "source": "built for REELIX",
+   "h": 1.8,
+   "code": true
+  },
+  {
    "id": "props/toy-truck",
    "file": "library/props/toy-truck.tsx",
    "category": "truck",
@@ -13760,6 +13932,14 @@
    "code": true
   },
   {
+   "id": "props/tv-remote",
+   "file": "library/props/tv-remote.tsx",
+   "category": "home",
+   "source": "built for REELIX",
+   "h": 4.2,
+   "code": true
+  },
+  {
    "id": "props/village-bus",
    "file": "library/props/village-bus.tsx",
    "category": "bus",
@@ -13773,6 +13953,38 @@
    "category": "truck",
    "source": "built for REELIX",
    "h": 2.0,
+   "code": true
+  },
+  {
+   "id": "props/volta-pile",
+   "file": "library/props/volta-pile.tsx",
+   "category": "science",
+   "source": "built for REELIX",
+   "h": 4.3,
+   "code": true
+  },
+  {
+   "id": "props/wall-plug",
+   "file": "library/props/wall-plug.tsx",
+   "category": "home",
+   "source": "built for REELIX",
+   "h": 0.3,
+   "code": true
+  },
+  {
+   "id": "props/wall-socket",
+   "file": "library/props/wall-socket.tsx",
+   "category": "home",
+   "source": "built for REELIX",
+   "h": 1.3,
+   "code": true
+  },
+  {
+   "id": "props/watering-can",
+   "file": "library/props/watering-can.tsx",
+   "category": "garden",
+   "source": "built for REELIX",
+   "h": 0.85,
    "code": true
   },
   {
@@ -13800,6 +14012,14 @@
    "code": true
   },
   {
+   "id": "props/white-plug",
+   "file": "library/props/white-plug.tsx",
+   "category": "home",
+   "source": "built for REELIX",
+   "h": 1.0,
+   "code": true
+  },
+  {
    "id": "props/wicker-basket",
    "file": "library/props/wicker-basket.tsx",
    "category": "container",
@@ -13821,6 +14041,14 @@
    "category": "toy",
    "source": "built for REELIX",
    "h": 0.3,
+   "code": true
+  },
+  {
+   "id": "props/woodpecker-helmet",
+   "file": "library/props/woodpecker-helmet.tsx",
+   "category": "clothes",
+   "source": "built for REELIX",
+   "h": 0.42,
    "code": true
   },
   {

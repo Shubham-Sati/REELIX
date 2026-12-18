@@ -6,3 +6,9 @@
 - 2026-12-14 · Everyday things with hidden science · short/explainer · How Can a 400-Ton Airplane Stay in the Sky?
 - 2026-12-15 · Everyday things with hidden science · short/explainer · Why Do Plugs Have Different-Sized Pins?
 - 2026-12-15 · Nature hiding unbelievable engineering · short/animated · The Beetle That Shoots Boiling Chemicals
+- 2026-12-15 · Hidden engineering around us · short/explainer · How Does the Internet Travel Through Glass Threads?
+- 2026-12-16 · Everyday things with hidden science · short/explainer · Why Is the Back of Your Fridge Hot?
+- 2026-12-17 · Nature hiding unbelievable engineering · short/animated · How Does a Woodpecker Not Get a Headache?
+- 2026-12-17 · Nature hiding unbelievable engineering · short/animated · How Can a Fish Make 860 Volts of Electricity?
+- 2026-12-17 · Nature hiding unbelievable engineering · short/animated · How Can Geckos Walk Upside Down on Ceilings?
+- 2026-12-18 · Strange things happening on Earth · short/animated · Why Does a Glacier in Antarctica Bleed Red?

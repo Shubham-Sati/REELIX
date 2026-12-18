@@ -1,0 +1,16 @@
+{
+ "_about": "Cutting clips from a video (major improvement 10, 15 Dec 2026; cli/clips.mjs, FE-Reelix Clips). How many clips a video can give: floor(length / secPerClip), at most maxClips; a video shorter than minSourceSec gives none. One clip is clipSec[0] to clipSec[1] seconds. A YouTube video longer than maxSourceMin minutes is refused (download + listening would take too long). autoCount: how many clips a new video gets when clips are switched on without a number (reelix --clips; brief.json clips; OFF by default).",
+ "minSourceSec": 60,
+ "secPerClip": 30,
+ "maxClips": 10,
+ "clipSec": [
+  15,
+  60
+ ],
+ "maxSourceMin": 60,
+ "frames": {
+  "fill": "Fill the screen (the sides of a wide video are cut off)",
+  "fit": "Show the whole picture (soft blurred edges above and below)"
+ },
+ "autoCount": 3
+}

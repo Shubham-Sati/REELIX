@@ -13,3 +13,7 @@
 - Pen-cap-hole short (toy3d, 90s): frame 4.5s (cap stuck in see-through windpipe with lungs, tag-free, clear top) beat the 2s cap close-up (opening tag): the frame showing the stakes tells more than the object alone.
 - 747-lift short (toy3d, 90s): frame 11s (jet airborne with air puffs, tag-free, empty lower third) beat 1s (small jet, 'BOEING 747-8' tag) and 62s (gauge tag). Headline = hook number + question: "448 TONNES. HOW?"
 - Plug-pins short (toy3d, 90s): frame 10s (earth pin in sunglasses, tag-free) beat the 2s opening plug (tag) and cutaways; a 1-shot-per-2s contact sheet of final.mp4 (ffmpeg tile) finds such frames fast.
+- Glass-fibre short (toy3d, 120s): frame 54s (glowing pulse hitting the fibre wall, tag-free, open top/bottom) beat the cat phone (no story) and 70km booster (tag). Headline "LIGHT HITS A MIRROR".
+- Microwave short (toy3d, 90s): frame 2.5s (burnt pizza on clean plate, opening tag already gone) beat the 78s plate character (blank face, no conflict). Show both halves of the hook in one frame.
+- Electric-eel short (toy3d, 90s): frame 3.5s (eel + big "860 V" number, tag-free, empty lower third) beat 0s (tagged) and cutaways. Headline "BATTERY COPIED A FISH" from the twist, not repeating the number in the still.
+- Woodpecker short (toy3d, 90s): frame 27.5s (head model, glowing beak stopping at the tree, tag-free, empty lower half) beat 24.5s (six birds + cameraman, busy) and 21.5s (camera lens, no subject). Headline "HEAD LIKE A HAMMER" from the twist.

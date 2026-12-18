@@ -1,6 +1,8 @@
 // reelix <video-name> : asks 6 questions (or continues a stopped video of the same name), creates the video folder, runs the whole pipeline.
 // Flags skip the questions:  --about "..." --format short|video --length <length> --style explainer|animated --look painted|cartoon|aimotion|toy3d --yes
 //   --captions: draw word captions on the video (off by default; --no-captions says off on purpose). It is not a question.
+//   --clips [N]: also cut N clips (Shorts) from the finished video (off by default; no number = config/clips.json autoCount). It is not a question.
+//   --no-hindi: no Hindi audio version at the end (it is made by default: final.hi.mp4). It is not a question.
 //   --no-music: no background music (music is on by default; --music says on on purpose). It is not a question.
 //   --voice classic|chatterbox|qwen: who speaks (config/voices.json; asked as the last question when not given).
 //   --length: a short takes 30, 60, 90, 120, 150 or 180 (seconds, only these); a video takes standard, long or deep (about 2.5, 5, 10 minutes)
@@ -15,8 +17,8 @@ const FORMATS = readJson(J("config", "formats.json"));   // each format lists th
 const VOICES = readJson(J("config", "voices.json"));     // voice choices: classic (Kokoro), chatterbox, qwen
 
 const a = process.argv.slice(2); const get = (k) => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : undefined; };
-const SWITCHES = ["--yes", "--new", "--captions", "--no-captions", "--music", "--no-music"];   // flags without a value
-const name = a.find((x, i) => !x.startsWith("--") && !(i > 0 && a[i - 1].startsWith("--") && !SWITCHES.includes(a[i - 1])));
+const SWITCHES = ["--yes", "--new", "--captions", "--no-captions", "--music", "--no-music", "--no-clips", "--no-hindi"];   // flags without a value
+const name = a.find((x, i) => !x.startsWith("--") && !(i > 0 && a[i - 1].startsWith("--") && !SWITCHES.includes(a[i - 1]) && !(a[i - 1] === "--clips" && !/^\d+$/.test(x))));   // --clips may come with or without a number
 if (!name) { console.log(`\n  ${pc.bold("usage:")} reelix <video-name>\n`); process.exit(1); }
 
 const bail = (v) => { if (p.isCancel(v)) { p.cancel("Cancelled. Nothing was started."); process.exit(0); } return v; };
@@ -47,6 +49,7 @@ p.log.message(pc.dim("Answer a few questions. Use ↑ ↓ and Enter. Choose “�
 const A = { about: get("--about"), format: get("--format"), style: get("--style"), look: get("--look"), length: get("--length"),
   captions: a.includes("--captions") && !a.includes("--no-captions"),   // captions on the video: off unless asked for
   music: !a.includes("--no-music"),   // background music: on unless switched off
+  clips: a.includes("--clips") && !a.includes("--no-clips") ? (/^\d+$/.test(get("--clips") || "") ? Number(get("--clips")) : readJson(J("config", "clips.json")).autoCount) : 0,   // clips from the finished video: none unless asked for
   voice: get("--voice") };
 if (A.voice && !VOICES.engines[A.voice]) { p.cancel(`--voice must be ${Object.keys(VOICES.engines).join(", ")}`); process.exit(1); }
 if (A.length && A.format && !lengthFor(A.format, A.length)) {
@@ -88,12 +91,13 @@ const first = [A.about, A.format, A.style, A.dim, A.look, A.voice].findIndex((x)
 if (first >= 0) for (let i = first; i < Q.length;) { i = (await Q[i]()) === BACK ? Math.max(0, i - 1) : i + 1; }
 else { const Ls = [["What should this video be about?", A.about], ["Is this a video or a short?", `${A.format === "short" ? "Short · 9:16 vertical" : "Video · 16:9"} · ${(lengthFor(A.format, A.length) || lengthFor(A.format)).label}`], ["What style?", `${A.style === "animated" ? "Animated / Motion Graphics" : "Explainer / Tutorial"}${dimsFor(A.style).length > 1 ? ` · ${LOOKS._dims[A.dim]?.label}` : ""}`], ["Which look?", LOOKS[A.look]?.label || A.look], ["Which voice?", VOICES.engines[A.voice]?.label || A.voice]];
   p.log.message(pc.dim(`Captions on the video: ${A.captions ? "on" : "off"}${A.captions ? "" : " (add --captions to show them)"}`));
+  p.log.message(pc.dim(`Clips from the finished video: ${A.clips ? A.clips : "off (add --clips 3 to cut some)"}`));
   p.log.message(pc.dim(`Background music: ${A.music ? "on (add --no-music to leave it out)" : "off"}`));
   Ls.forEach(([q, v], i) => p.log.step(`${pc.dim(`Question ${i + 1} of ${Ls.length}`)}  ${pc.bold(q)}\n${v}`)); }
 
 const ok = a.includes("--yes") || bail(await p.confirm({ message: "Start making this video?", initialValue: true }));
 if (!ok) { p.cancel("Not started."); process.exit(0); }
-const dir = newVideo(name, A.about, A.format, A.style, A.look, A.length, A.captions, A.music, A.voice);
+const dir = newVideo(name, A.about, A.format, A.style, A.look, A.length, A.captions, A.music, A.voice, A.format === "video" ? A.clips : 0, !a.includes("--no-hindi"));   // clips are for videos only, never Shorts
 p.outro(`Started. You can leave this running. ${pc.dim(dir)}`);
 const run = spawn(process.execPath, [J("cli", "pipeline.mjs"), dir], { stdio: "inherit" });
 run.on("close", (c) => process.exit(c));
