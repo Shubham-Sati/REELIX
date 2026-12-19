@@ -873,6 +873,7 @@ landform | models/kenney/space-kit/terrain_sideCliff.glb             | h=1.135 |
 landform | models/quaternius/mountain.glb                            | h=8     | l=12
 landform | models/quaternius/mountain-group.glb                      | h=11    | l=14
 landform | models/quaternius/mountain-tall.glb                       | h=8     | l=12
+landmark | library/props/eiffel-tower.tsx                            | h=3.3   | l= | code
 money    | library/props/coin-jar.tsx                                | h=0.3   | l= | code
 part     | models/kenney/car-kit/debris-bolt.glb                     | h=0.34  | l=0.262
 part     | models/kenney/car-kit/debris-bumper.glb                   | h=0.523 | l=1.7

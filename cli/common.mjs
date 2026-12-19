@@ -1,5 +1,6 @@
 // Shared paths and helpers for the reelix terminal.
 import fs from "node:fs"; import path from "node:path"; import os from "node:os"; import { fileURLToPath } from "node:url";
+import { briefFields } from "./channels.mjs";
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const J = (...p) => path.join(ROOT, ...p);
 export const slug = (s) => String(s).toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
@@ -52,7 +53,9 @@ export function lengthFor(format, input) {
 }
 /** Create videos/<date>-<slug>/brief.json. Returns the folder.
  *  length: see lengthFor() above (a preset, or for a video its own length). captions: draw word captions on the video (default off). clips: how many clips to cut from the finished video (0 = none, the default). */
-export function newVideo(name, about, format, style, look = "painted", length = "standard", captions = false, music = true, voice = undefined, clips = 0, hindiAudio = true) {
+/** channel: the channel object (cli/channels.mjs getChannel) the video belongs to; none = Default. Its id and, for a channel
+ *  other than Default, its style (tone, hook, ending, audience, music mood) go into brief.json: "channel" and "channelStyle". */
+export function newVideo(name, about, format, style, look = "painted", length = "standard", captions = false, music = true, voice = undefined, clips = 0, hindiAudio = true, channel = null) {
   const F = readJson(J("config", "formats.json"));
   const dir = J("videos", `${today()}-${slug(name)}`);
   fs.mkdirSync(path.join(dir, "logs"), { recursive: true });
@@ -62,9 +65,9 @@ export function newVideo(name, about, format, style, look = "painted", length = 
     width: f.width, height: f.height, fps: f.fps, imageW: f.imageW, imageH: f.imageH, targetSec: len.sec, length: len.key, lengthLabel: len.label, captions: captions === true, music: music !== false, clips: Math.max(0, Math.floor(Number(clips) || 0)), hindiAudio: hindiAudio !== false, voiceEngine: voice || readJson(J("config", "voices.json"))?.default || "classic",
     imageStyle: F.styles[style].imageStyle, look, lookLabel: readJson(J("config", "looks.json"))[look]?.label || look,
     lookStyle: readJson(J("config", "looks.json"))[look]?.styleLock || "", pictures: readJson(J("config", "looks.json"))[look]?.pictures !== false,
-    imageModel: readJson(J("config", "looks.json"))[look]?.imageModel || "schnell", wan: !!readJson(J("config", "looks.json"))[look]?.wan, created: new Date().toISOString() };
+    imageModel: readJson(J("config", "looks.json"))[look]?.imageModel || "schnell", wan: !!readJson(J("config", "looks.json"))[look]?.wan, ...briefFields(channel), created: new Date().toISOString() };
   fs.writeFileSync(path.join(dir, "brief.json"), JSON.stringify(brief, null, 1));
-  fs.writeFileSync(path.join(dir, "brief.md"), `# ${brief.title}\n\n${about}\n\n- Format: ${format} (${f.width}x${f.height})\n- Style: ${brief.styleLabel}\n- Look: ${brief.lookLabel}\n- Target length: ~${brief.targetSec}s (${len.label.toLowerCase()}, length \"${len.key}\")\n- Captions on the video: ${brief.captions ? "on" : "off"}\n- Background music: ${brief.music ? "on" : "off"}\n- Voice: ${readJson(J("config", "voices.json"))?.engines?.[brief.voiceEngine]?.label || brief.voiceEngine}\n`);
+  fs.writeFileSync(path.join(dir, "brief.md"), `# ${brief.title}\n\n${about}\n\n- Format: ${format} (${f.width}x${f.height})\n- Style: ${brief.styleLabel}\n- Look: ${brief.lookLabel}\n- Target length: ~${brief.targetSec}s (${len.label.toLowerCase()}, length \"${len.key}\")\n- Captions on the video: ${brief.captions ? "on" : "off"}\n- Background music: ${brief.music ? "on" : "off"}\n- Voice: ${readJson(J("config", "voices.json"))?.engines?.[brief.voiceEngine]?.label || brief.voiceEngine}\n- Channel: ${channel?.name || "Default"}\n`);
   return dir;
 }
 /** Models to try for an agent, in order (.claude/models.json): the first, then fallbacks on a limit or overload. */

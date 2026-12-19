@@ -1,19 +1,21 @@
 // The REELIX database: library/reelix.db (SQLite, built into Node; no install, offline). Major improvement 1 (15 Dec 2026).
 // The files in each video folder stay the source: agents and the pipeline write them as before. This database is a copy of
-// them (so FE-Reelix can read one place), plus the things that live only here: channels, published marks, runs, the
-// agent-call ledger, the voice cache list and Claude usage.
+// them (so FE-Reelix can read one place), plus the things that live only here: published marks, runs, the agent-call
+// ledger, the voice cache list and Claude usage. Channels (19 Dec 2026) are files too (channels/<id>/channel.json, see
+// cli/channels.mjs); the `channels` table is their copy, and a video's channel_id comes from its brief.json "channel".
 //   node cli/db.mjs rebuild            read every video, idea list, experiment and optimization into the database
 //   node cli/db.mjs sync <video-id>    one video
 //   node cli/db.mjs stats              rows per table, cache hits
 //   node cli/db.mjs fresh <sfx|model|prop> [n]   the least-used library assets (for picking unused ones first)
 // Rules: nothing here may fail a video (every caller wraps it); delete library/reelix.db* and run rebuild to make it again
-// (published marks and channels are lost then: they live only here, so keep the file).
-// No imports from this repo and no npm packages: FE-Reelix loads this file too.
+// (published marks are lost then: they live only here, so keep the file).
+// No npm packages and no imports from this repo except ./channels.mjs (itself import-free): FE-Reelix loads this file too.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { listChannels } from "./channels.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_ROOT = path.resolve(HERE, "..");
@@ -95,8 +97,6 @@ export function openDb(root = DEFAULT_ROOT) {
     db = new DatabaseSync(DB_FILE(root));
     db.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000; PRAGMA synchronous = NORMAL;");
     db.exec(SCHEMA);
-    db.prepare("INSERT OR IGNORE INTO channels (id, name, niche, language, settings, created) VALUES ('default', 'Default', '', '', ?, ?)")
-      .run(JSON.stringify({ about: "Everything made before channels existed, and tests. Any format, look and voice is allowed here." }), now());
   } catch { return null; }
   const q = (sql) => db.prepare(sql);
   const videosDir = path.join(root, "videos");
@@ -116,6 +116,19 @@ export function openDb(root = DEFAULT_ROOT) {
 
   const api = {
     file: DB_FILE(root), root, raw: db,
+    /** Copy channels/<id>/channel.json into the `channels` table (all of them, deleted ones too: settings.deleted says so). */
+    syncChannels() {
+      const all = listChannels(root, { withDeleted: true });
+      if (!all.length) return 0;
+      db.exec("BEGIN");
+      try {
+        db.exec("DELETE FROM channels");
+        const put = q("INSERT INTO channels (id, name, niche, language, settings, created) VALUES (?, ?, ?, ?, ?, ?)");
+        for (const c of all) { const { id, name, niche, language, created, ...rest } = c; put.run(id, name || id, niche || "", language || "en", JSON.stringify(rest), created || now()); }
+        db.exec("COMMIT");
+      } catch (e) { try { db.exec("ROLLBACK"); } catch { /* nothing open */ } throw e; }
+      return all.length;
+    },
     close() { try { db.close(); } catch { /* already closed */ } },
 
     /** The text of a file, from the database when its copy is current (same size and change time), else from disk (and the copy
@@ -154,7 +167,7 @@ export function openDb(root = DEFAULT_ROOT) {
         const fixed = /score:\s*\**\s*([\d.]+)/i.exec(api.readText(path.join(dir, "review.md")) || "");
         const final = st(path.join(dir, "final.mp4"));
         api.upsertVideo({
-          id, name: brief.name || id, title: script?.title || brief.title || id, about: brief.about || "", format: brief.format || "short",
+          id, channel: brief.channel || "default", name: brief.name || id, title: script?.title || brief.title || id, about: brief.about || "", format: brief.format || "short",
           style: brief.style || "animated", look: brief.look || "painted", voiceEngine: brief.voiceEngine || "classic", targetSec: brief.targetSec ?? null,
           durationSec: timeline?.durationSec ?? lines?.durationSec ?? null, score: fixed ? Number(fixed[1]) : review?.score ?? null, firstScore: review?.score ?? null,
           created: brief.created || null, updated: (final || st(dir))?.mtime?.toISOString() ?? null,
@@ -166,15 +179,16 @@ export function openDb(root = DEFAULT_ROOT) {
         return true;
       } catch (e) { try { db.exec("ROLLBACK"); } catch { /* nothing open */ } throw e; }
     },
-    /** The `videos` row (what a list needs). Never touches the channel or the published mark: those live only here. */
+    /** The `videos` row (what a list needs). The channel comes from brief.json "channel" (none = default); the published
+     *  mark is never touched here: it lives only in the database. */
     upsertVideo(v) {
-      q(`INSERT INTO videos (id, name, title, about, format, style, look, voice_engine, target_sec, duration_sec, score, first_score, created, updated, state, deleted, brief, synced_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET name = excluded.name, title = excluded.title, about = excluded.about, format = excluded.format, style = excluded.style, look = excluded.look,
+      q(`INSERT INTO videos (id, channel_id, name, title, about, format, style, look, voice_engine, target_sec, duration_sec, score, first_score, created, updated, state, deleted, brief, synced_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET channel_id = excluded.channel_id, name = excluded.name, title = excluded.title, about = excluded.about, format = excluded.format, style = excluded.style, look = excluded.look,
            voice_engine = excluded.voice_engine, target_sec = excluded.target_sec, duration_sec = excluded.duration_sec, score = excluded.score, first_score = excluded.first_score,
            created = COALESCE(excluded.created, videos.created), updated = excluded.updated, state = excluded.state, deleted = excluded.deleted,
            brief = COALESCE(excluded.brief, videos.brief), synced_at = excluded.synced_at`)
-        .run(v.id, v.name ?? null, v.title ?? null, v.about ?? null, v.format ?? null, v.style ?? null, v.look ?? null, v.voiceEngine ?? null, v.targetSec ?? null,
+        .run(v.id, v.channel || "default", v.name ?? null, v.title ?? null, v.about ?? null, v.format ?? null, v.style ?? null, v.look ?? null, v.voiceEngine ?? null, v.targetSec ?? null,
           v.durationSec ?? null, v.score ?? null, v.firstScore ?? null, v.created ?? null, v.updated ?? null, v.state || "in progress", v.deleted ? 1 : 0,
           v.brief ? JSON.stringify(v.brief) : null, now());
     },
@@ -193,7 +207,7 @@ export function openDb(root = DEFAULT_ROOT) {
       for (const [k, n] of uses) { const [kind, a] = k.split("\n"); put.run(id, kind, a, n); }
     },
 
-    /* ---- published marks and channels (these live only in the database) ---- */
+    /* ---- published marks (these live only in the database) and channels (a copy of channels/) ---- */
     videoMeta(id) {
       const r = q("SELECT channel_id, published, published_at, platforms, link, note FROM videos WHERE id = ?").get(id);
       if (!r) return { channel: "default", published: false, publishedAt: null, platforms: [], link: "", note: "" };
@@ -206,7 +220,7 @@ export function openDb(root = DEFAULT_ROOT) {
       else q("UPDATE videos SET published = 0, published_at = NULL, platforms = '[]', link = NULL, note = NULL WHERE id = ?").run(id);
       return api.videoMeta(id);
     },
-    channels() { return q("SELECT c.id, c.name, c.niche, c.language, c.settings, c.created, (SELECT COUNT(*) FROM videos v WHERE v.channel_id = c.id AND v.deleted = 0) AS videos FROM channels c ORDER BY c.created").all().map((c) => ({ ...c, settings: JSON.parse(c.settings || "{}") })); },
+    channels() { return q("SELECT c.id, c.name, c.niche, c.language, c.settings, c.created, (SELECT COUNT(*) FROM videos v WHERE v.channel_id = c.id AND v.deleted = 0) AS videos, (SELECT COUNT(*) FROM ideas i WHERE i.channel_id = c.id) AS ideas FROM channels c ORDER BY c.id = 'default' DESC, c.created").all().map((c) => ({ ...c, settings: JSON.parse(c.settings || "{}") })); },
 
     /* ---- runs: one row per pipeline run, one per step ---- */
     runStart(videoId, source) {
@@ -301,21 +315,22 @@ export function openDb(root = DEFAULT_ROOT) {
     syncIdeas() {
       const dir = path.join(root, "ideas"); let files = []; try { files = fs.readdirSync(dir).filter((f) => /\.json$/i.test(f) && !f.endsWith(".evidence.json")); } catch { /* no ideas yet */ }
       db.exec("BEGIN"); db.exec("DELETE FROM ideas");
-      const put = q("INSERT OR REPLACE INTO ideas (id, list, topic, source, name, title, format, score, saved, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+      const put = q("INSERT OR REPLACE INTO ideas (id, channel_id, list, topic, source, name, title, format, score, saved, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
       let n = 0;
       for (const f of files) { const list = api.readJson(path.join(dir, f)); if (!Array.isArray(list?.ideas)) continue;
-        for (const d of list.ideas) if (d?.name) { put.run(`${f}#${d.name}`, f, list.topic || "", list.source === "user" ? "user" : "scout", d.name, d.title || d.name, d.format === "video" ? "video" : "short", Number(d.score) || 0, list.made || f.slice(0, 10), JSON.stringify(d)); n++; } }
+        for (const d of list.ideas) if (d?.name) { put.run(`${f}#${d.name}`, list.channel || "default", f, list.topic || "", list.source === "user" ? "user" : "scout", d.name, d.title || d.name, d.format === "video" ? "video" : "short", Number(d.score) || 0, list.made || f.slice(0, 10), JSON.stringify(d)); n++; } }
       db.exec("COMMIT"); return n;
     },
     syncExperiments() {
       const dir = path.join(root, "docs", "experiments");
       db.exec("BEGIN"); db.exec("DELETE FROM experiments");
-      const put = q("INSERT INTO experiments (id, date, title, has_notes, folder) VALUES (?, ?, ?, ?, ?)");
+      // channel_id: the channel a test was made for (meta.json "channel" in its folder, 19 Dec 2026), or "all" = common to every channel
+      const put = q("INSERT INTO experiments (id, channel_id, date, title, has_notes, folder) VALUES (?, ?, ?, ?, ?, ?)");
       const ids = lsDirs(dir);
       for (const id of ids) {
         const notes = api.readText(path.join(dir, id, "STATS.md")) ?? api.readText(path.join(dir, id, "README.md"));
         const h = /^#\s+(.+)$/m.exec(notes || "");
-        put.run(id, (/^\d{4}-\d{2}-\d{2}/.exec(id) || [null])[0], (h ? h[1] : id.replace(/^\d{4}-\d{2}-\d{2}-/, "").replace(/-/g, " ")).replace(/^Stats:\s*/i, ""), notes ? 1 : 0, `docs/experiments/${id}`);
+        put.run(id, api.readJson(path.join(dir, id, "meta.json"))?.channel || "all", (/^\d{4}-\d{2}-\d{2}/.exec(id) || [null])[0], (h ? h[1] : id.replace(/^\d{4}-\d{2}-\d{2}-/, "").replace(/-/g, " ")).replace(/^Stats:\s*/i, ""), notes ? 1 : 0, `docs/experiments/${id}`);
       }
       db.exec("COMMIT"); return ids.length;
     },
@@ -334,7 +349,7 @@ export function openDb(root = DEFAULT_ROOT) {
       const ids = lsDirs(videosDir); let ok = 0;
       for (const id of ids) { try { if (api.syncVideo(id)) ok++; } catch (e) { log(`  ${id}: ${e.message}`); } }
       for (const r of q("SELECT id FROM videos").all()) if (!ids.includes(r.id)) { q("DELETE FROM videos WHERE id = ?").run(r.id); q("DELETE FROM files WHERE scope = 'videos' AND owner = ?").run(r.id); q("DELETE FROM video_media WHERE video_id = ?").run(r.id); q("DELETE FROM asset_uses WHERE video_id = ?").run(r.id); }
-      return { videos: ok, ideas: api.syncIdeas(), experiments: api.syncExperiments(), optimizations: api.syncOptimizations() };
+      return { channels: api.syncChannels(), videos: ok, ideas: api.syncIdeas(), experiments: api.syncExperiments(), optimizations: api.syncOptimizations() };
     },
     /** Library assets of one kind, least used first (never used = 0), for "pick an unused one first". */
     fresh(kind, limit = 20) {
@@ -347,6 +362,7 @@ export function openDb(root = DEFAULT_ROOT) {
     },
     counts() { const o = {}; for (const t of ["channels", "videos", "files", "video_media", "runs", "run_steps", "ideas", "experiments", "optimizations", "agent_calls", "prompt_cache", "voice_cache", "asset_uses", "usage", "cache_events"]) o[t] = q(`SELECT COUNT(*) n FROM ${t}`).get().n; return o; },
   };
+  try { api.syncChannels(); } catch { /* the files stay the source */ }
   return api;
 }
 

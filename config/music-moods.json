@@ -1,0 +1,24 @@
+{
+ "about": "Music moods a channel can pick (FE-Reelix channel form, 19 Dec 2026). Each mood's prompt is what ACE-Step plays for its sample (library/music/samples/<id>.mp3, made by tools/music_samples.py) and what the storyboard-artist keeps for every video of that channel (instruments and mood kept, only the story's colour added). Moods were picked from the music prompts of earlier REELIX videos.",
+ "sampleSeconds": 30,
+ "moods": [
+  { "id": "playful", "label": "Playful and curious", "about": "Bouncy pizzicato strings, marimba, finger snaps",
+    "prompt": "instrumental playful science-explainer music: bouncy pizzicato strings, warm marimba, soft synth bass, light brushed drums and finger snaps, curious and cheeky, a small lift on the big moment, 110 bpm" },
+  { "id": "wonder", "label": "Bright wonder", "about": "Marimba and plucked strings over airy pads, hopeful",
+    "prompt": "instrumental bright documentary music: curious, warm and wondrous; soft marimba and plucked strings over airy synth pads, light brushed percussion and glockenspiel sparkles, building to a hopeful lift, 100 bpm" },
+  { "id": "suspense", "label": "Mystery and suspense", "about": "Low synth drone, pulsing bass, ticking hi-hat, a warm reveal",
+    "prompt": "instrumental cinematic mystery underscore: low analog synth drone, slow pulsing sub bass, ticking hi-hat and a soft plucked synth arpeggio, tension that builds, then opens into a warm reveal, 90 bpm" },
+  { "id": "epic", "label": "Epic adventure", "about": "Driving strings, horns, taiko and timpani",
+    "prompt": "instrumental cinematic orchestral adventure: driving string ostinato, warm French horns, taiko and timpani hits, rising brass swells, heroic and big but never harsh, 120 bpm" },
+  { "id": "funky", "label": "Funky groove", "about": "Slap bass, claps, muted wah guitar",
+    "prompt": "instrumental playful funk for a science explainer: bouncy slap bass, crisp light drums, hand claps, muted wah guitar, small bubbly synth plucks, upbeat and cheeky, 115 bpm" },
+  { "id": "storybook", "label": "Storybook magic", "about": "Celesta, harp, flute, warm strings (kids)",
+    "prompt": "instrumental magical storybook orchestral score for kids: celesta, harp arpeggios, pizzicato strings, soft flute and clarinet, warm strings, gentle and whimsical, 95 bpm" },
+  { "id": "acoustic", "label": "Warm acoustic", "about": "Acoustic guitar, ukulele, light claps, sunny",
+    "prompt": "instrumental warm acoustic folk-pop: plucked acoustic guitar, ukulele, soft glockenspiel, gentle hand claps and light shaker, sunny and friendly, 105 bpm" },
+  { "id": "spy", "label": "Retro spy", "about": "Muted trumpet, walking bass, vibraphone, 1960s",
+    "prompt": "instrumental 1960s spy-noir mystery: muted trumpet, walking upright bass, brushed drums, vibraphone and low tense strings, playful but suspenseful, 100 bpm" },
+  { "id": "eerie", "label": "Dark and eerie", "about": "Cello drones, felt piano, music-box notes, hushed",
+    "prompt": "instrumental dark ambient documentary score: low cello drones, soft felt piano, distant music-box notes, airy wind-like pads, hushed and eerie, never loud or scary, 70 bpm" }
+ ]
+}

@@ -48,7 +48,8 @@ export async function pickAndStart(ideas, topicLabel) {
   const d = ideas[pick];
   savePick(d, topicLabel);
   p.outro(`Starting ${pc.bold(d.name)}…`);
-  const c = spawn(process.execPath, [J("cli", "reelix.mjs"), d.name, "--about", d.about, "--format", d.format, "--style", d.style], { stdio: "inherit" });
+  const ch = d.channel && d.channel !== "default" ? ["--channel", d.channel] : [];   // an idea found for a channel is made in it (19 Dec 2026)
+  const c = spawn(process.execPath, [J("cli", "reelix.mjs"), d.name, "--about", d.about, "--format", d.format, "--style", d.style, ...ch], { stdio: "inherit" });
   c.on("close", (code) => process.exit(code));
 }
 

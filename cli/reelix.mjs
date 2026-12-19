@@ -11,7 +11,8 @@ import { spawn } from "node:child_process";
 import * as p from "@clack/prompts";
 import pc from "picocolors";
 import fs from "node:fs"; import path from "node:path";
-import { J, newVideo, slug, readJson, findVideo, lengthFor } from "./common.mjs";
+import { J, ROOT, newVideo, slug, readJson, findVideo, lengthFor } from "./common.mjs";
+import { getChannel, listChannels } from "./channels.mjs";
 const LOOKS = readJson(J("config", "looks.json"));
 const FORMATS = readJson(J("config", "formats.json"));   // each format lists the lengths it offers
 const VOICES = readJson(J("config", "voices.json"));     // voice choices: classic (Kokoro), chatterbox, qwen
@@ -55,6 +56,16 @@ if (A.voice && !VOICES.engines[A.voice]) { p.cancel(`--voice must be ${Object.ke
 if (A.length && A.format && !lengthFor(A.format, A.length)) {
   const [lo, hi] = FORMATS[A.format]?.targetSec || [];
   p.cancel(`--length for a ${A.format} must be ${Object.keys(FORMATS[A.format]?.lengths || {}).join(", ")}${A.format === "video" ? ` or your own length from ${lo / 60} to ${hi / 60} minutes (for example 7)` : " (seconds)"}`); process.exit(1); }
+// --channel <id> (19 Dec 2026, Channels): the video belongs to that channel; its style, look and voice fill in what the flags did
+// not say. Format, length, music and captions are always this video's own choice. No flag = the Default channel (nothing filled in).
+const CH = get("--channel") ? getChannel(ROOT, get("--channel")) : null;
+if (get("--channel") && !CH) { p.cancel(`No channel "${get("--channel")}". Channels: ${listChannels(ROOT).map((c) => c.id).join(", ")}`); process.exit(1); }
+if (CH && !CH.isDefault) {
+  if (!A.style && CH.style) A.style = CH.style;
+  if (!A.look && CH.look && (!A.style || (LOOKS[CH.look]?.styles || ["explainer", "animated"]).includes(A.style))) A.look = CH.look;
+  if (!A.voice && CH.voice) A.voice = CH.voice;
+  p.log.message(pc.dim(`Channel: ${CH.name}${CH.language === "hi" ? " (Hindi: the Hindi audio version is always made)" : ""}`));
+}
 A.dim = A.look ? LOOKS[A.look]?.dim : undefined;
 const Q = [
   async () => { step(1, "What should this video be about?"); const v = bail(await p.text({ message: " ", placeholder: "e.g. How the hot air balloon was invented", initialValue: A.about, validate: (x) => (String(x || "").trim().length < 5 ? "Write a sentence about the video" : undefined) })); A.about = v.trim(); },
@@ -97,7 +108,7 @@ else { const Ls = [["What should this video be about?", A.about], ["Is this a vi
 
 const ok = a.includes("--yes") || bail(await p.confirm({ message: "Start making this video?", initialValue: true }));
 if (!ok) { p.cancel("Not started."); process.exit(0); }
-const dir = newVideo(name, A.about, A.format, A.style, A.look, A.length, A.captions, A.music, A.voice, A.format === "video" ? A.clips : 0, !a.includes("--no-hindi"));   // clips are for videos only, never Shorts
+const dir = newVideo(name, A.about, A.format, A.style, A.look, A.length, A.captions, A.music, A.voice, A.format === "video" ? A.clips : 0, CH?.language === "hi" || !a.includes("--no-hindi"), CH);   // clips are for videos only, never Shorts
 p.outro(`Started. You can leave this running. ${pc.dim(dir)}`);
 const run = spawn(process.execPath, [J("cli", "pipeline.mjs"), dir], { stdio: "inherit" });
 run.on("close", (c) => process.exit(c));

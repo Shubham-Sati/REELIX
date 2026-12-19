@@ -1,4 +1,5 @@
 # thumbnail-designer: captions
+- Blood Falls short (toy3d, 90s): frame 4s (penguin + red waterfall, tag-free, empty top-left) beat 8s (red stream, no character), 40s (river, no subject) and 52s (clear drop). Headline "THE GLACIER BLEEDS". /tmp has many stale bf*.png: use fresh names.
 - 3D look (pictures false): use { frame, headline }. The opening hero shot (~1.5s) works well, but the burned-in captions and scene label show in the still, so pick a frame where they are small or absent.
 - Space-object shorts (Venera 7): frame 1.5s hero (lander + planet) beats 0.6s; the caption sits at ~y1400 over the planet, the scene label near the top, so the subject stays mid-frame.
 - Explainer toy3d (rock salt, 10 min): frame 6s (finished salt slab in a frame) beat 3s map and 12s column; every frame has a scene label + big caption, so choose the one with the cleanest subject.

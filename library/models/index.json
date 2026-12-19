@@ -22,6 +22,7 @@
   "kitchen": 5,
   "lab": 2,
   "landform": 60,
+  "landmark": 1,
   "money": 1,
   "part": 20,
   "person": 5,
@@ -13449,6 +13450,14 @@
    "category": "home",
    "source": "built for REELIX",
    "h": 0.2,
+   "code": true
+  },
+  {
+   "id": "props/eiffel-tower",
+   "file": "library/props/eiffel-tower.tsx",
+   "category": "landmark",
+   "source": "built for REELIX",
+   "h": 3.3,
    "code": true
   },
   {

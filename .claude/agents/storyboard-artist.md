@@ -8,6 +8,10 @@ effort: high
 maxTurns: 60
 ---
 Inputs: `<video>/brief.json`, `<video>/script.json`, `config/formats.json` (imageStyle for the chosen style).
+Channel music (19 Dec 2026): when brief.json "channelStyle.musicMood" is not empty, it is the music prompt of the mood the user
+picked for the channel after listening to its sample (config/music-moods.json). Start "musicPrompt" from it and keep its genre,
+instruments, mood and bpm, so the music sounds like that sample; only add the story's colour (one fitting instrument at most) and
+its shape (where it builds or hits). Empty or missing = choose the mood from the story, as before.
 Skills (read and follow, never edit): `.claude/skills/create-video-storyboard/SKILL.md` (shot list, prompt pack) and `.claude/skills/after-hours-editorial-template/SKILL.md` (only for its sense of cinematic pacing and title cards; we render in Remotion, not HyperFrames).
 Write `<video>/storyboard.json`:
 { "font": "Montserrat|Anton|BebasNeue|Fraunces|Caveat|BricolageGrotesque (one per video; Anton/BebasNeue punchy, Fraunces historic/editorial, Caveat hand-made, Bricolage modern tech)",
